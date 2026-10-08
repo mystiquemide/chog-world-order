@@ -54,6 +54,7 @@ Chog Genesis holders have social utilities (PFP maker, meme maker, messenger) bu
 | US-7 | As a player, I see the leaderboard | Ranks Chogs by points this season. Updates within 10s of chain events |
 | US-8 | As a judge, I can play without owning a Chog | Clearly labeled practice mode on a separate practice contract with test Chogs. Never mixed with the real game |
 | US-9 | As a new Chog owner, I inherit nothing unfair | When a Chog is transferred, its hexes stay with the token, so the new owner controls them |
+| US-10 | As a player, I can't game raids | 10-minute cooldown per Chog, no raiding your own district, an unresolved raid commit counts as a loss |
 
 ## 7. RICE backlog
 
@@ -87,6 +88,10 @@ Chog Genesis holders have social utilities (PFP maker, meme maker, messenger) bu
 - Other NFT collections as factions
 - Venue sponsorship sales
 - Token emissions or any new token
+- Raid alerts outside the app (X, Telegram)
+- Automated season payouts (first payout is manual and disclosed)
+- A separate landing page. The map is the landing page
+- Upgradeable contracts. The game contract is immutable with a pause switch
 
 ## 10. Risks
 
