@@ -1,0 +1,8 @@
+.env
+.env.*
+!.env.example
+memory.md
+node_modules/
+.next/
+out/
+cache/
