@@ -139,8 +139,7 @@ contract ChogWorldOrderTest is Test {
     }
 
     function test_RevertWhen_BadProof() public {
-        ChogWorldOrder fresh =
-            new ChogWorldOrder(IERC721(address(nft)), IERC20(address(token)), _root(), signer, owner);
+        ChogWorldOrder fresh = new ChogWorldOrder(IERC721(address(nft)), IERC20(address(token)), _root(), signer, owner);
         vm.expectRevert(ChogWorldOrder.InvalidProof.selector);
         fresh.registerStats(A1, 999, 0, _proof(0));
         vm.expectRevert(ChogWorldOrder.InvalidProof.selector);
@@ -148,16 +147,14 @@ contract ChogWorldOrderTest is Test {
     }
 
     function test_RevertWhen_ClaimWithoutStats() public {
-        ChogWorldOrder fresh =
-            new ChogWorldOrder(IERC721(address(nft)), IERC20(address(token)), _root(), signer, owner);
+        ChogWorldOrder fresh = new ChogWorldOrder(IERC721(address(nft)), IERC20(address(token)), _root(), signer, owner);
         vm.prank(alice);
         vm.expectRevert(ChogWorldOrder.StatsMissing.selector);
         fresh.claim(A1, LAGOS);
     }
 
     function test_MulticallRegisterAndClaim() public {
-        ChogWorldOrder fresh =
-            new ChogWorldOrder(IERC721(address(nft)), IERC20(address(token)), _root(), signer, owner);
+        ChogWorldOrder fresh = new ChogWorldOrder(IERC721(address(nft)), IERC20(address(token)), _root(), signer, owner);
         bytes[] memory calls = new bytes[](2);
         calls[0] = abi.encodeCall(ChogWorldOrder.registerStats, (A1, 100, 0, _proof(0)));
         calls[1] = abi.encodeCall(ChogWorldOrder.claim, (A1, LAGOS));
@@ -271,6 +268,53 @@ contract ChogWorldOrderTest is Test {
         assertEq(holder, B1);
         // Alice earned 72 hours, not the time after it faded.
         assertEq(game.pointsOf(A1), 72);
+    }
+
+    // ---------------------------------------------------------------- lists
+
+    function test_PlayersListedOnRegister() public view {
+        assertEq(game.playerCount(), 4);
+        ChogWorldOrder.PlayerView[] memory ps = game.getPlayers(0, 10);
+        assertEq(ps.length, 4);
+        assertEq(ps[2].tokenId, 3);
+        assertEq(ps[2].power, 200);
+        assertEq(ps[2].tagColor, 2);
+    }
+
+    function test_HexListedOnceAcrossTakeovers() public {
+        _claim(alice, A1, LAGOS);
+        assertEq(game.hexCount(), 1);
+        vm.warp(block.timestamp + 72 hours);
+        _claim(bob, B1, LAGOS);
+        vm.warp(block.timestamp + 1 minutes);
+        _claim(bob, B1, NYC);
+        assertTrue(_raid(alice, A1, NYC, true));
+        assertEq(game.hexCount(), 2);
+
+        ChogWorldOrder.HexView[] memory hs = game.getHexes(0, 10);
+        assertEq(hs[0].hexId, LAGOS);
+        assertEq(hs[0].tokenId, B1);
+        assertEq(hs[1].hexId, NYC);
+        assertEq(hs[1].tokenId, A1);
+        assertEq(hs[1].strength, game.strengthOf(NYC));
+    }
+
+    function test_PagingClamps() public {
+        _claim(alice, A1, LAGOS);
+        _claim(bob, B1, NYC);
+        vm.warp(block.timestamp + 1 minutes);
+        _claim(alice, A1, LONDON);
+        assertEq(game.getHexes(1, 10).length, 2);
+        assertEq(game.getHexes(1, 1)[0].hexId, NYC);
+        assertEq(game.getHexes(3, 10).length, 0);
+        assertEq(game.getPlayers(10, 10).length, 0);
+    }
+
+    function test_PlayerViewSettledSeconds() public {
+        _claim(alice, A1, LAGOS);
+        vm.warp(block.timestamp + 72 hours);
+        _claim(bob, B1, LAGOS);
+        assertEq(game.getPlayers(0, 1)[0].settledSeconds, 72 hours);
     }
 
     // ---------------------------------------------------------------- raids

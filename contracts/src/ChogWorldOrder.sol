@@ -55,6 +55,25 @@ contract ChogWorldOrder is Ownable, Pausable, ReentrancyGuard, Multicall, EIP712
         uint64 commitBlock;
     }
 
+    struct HexView {
+        uint64 hexId;
+        uint16 tokenId;
+        uint8 tagColor;
+        uint32 fortify;
+        uint64 refreshedAt;
+        uint64 heldSince;
+        uint256 strength;
+    }
+
+    struct PlayerView {
+        uint16 tokenId;
+        uint16 power;
+        uint8 tagColor;
+        uint256 settledSeconds;
+        uint64 bonusUntil;
+        uint64 lastRaidAt;
+    }
+
     IERC721 public immutable chog;
     IERC20 public immutable chogToken;
     bytes32 public immutable statsRoot;
@@ -69,6 +88,9 @@ contract ChogWorldOrder is Ownable, Pausable, ReentrancyGuard, Multicall, EIP712
     mapping(uint256 => mapping(uint16 => uint256)) public heldSeconds;
     mapping(bytes32 => bool) public usedCheckin;
     mapping(bytes32 => uint256) public lastCheckinDay;
+
+    uint64[] public hexIds;
+    uint16[] public players;
 
     uint256 public season;
     uint64 public seasonStart;
@@ -131,6 +153,7 @@ contract ChogWorldOrder is Ownable, Pausable, ReentrancyGuard, Multicall, EIP712
         bytes32 leaf = keccak256(bytes.concat(keccak256(abi.encode(tokenId, power, tagColor))));
         if (power == 0 || !MerkleProof.verifyCalldata(proof, statsRoot, leaf)) revert InvalidProof();
         stats[tokenId] = Stats(power, tagColor, true);
+        players.push(tokenId);
         emit StatsRegistered(tokenId, power, tagColor);
     }
 
@@ -148,6 +171,8 @@ contract ChogWorldOrder is Ownable, Pausable, ReentrancyGuard, Multicall, EIP712
             if (strengthOf(hexId) != 0) revert HexHeld();
             previous = h.tokenId;
             _settle(h);
+        } else {
+            hexIds.push(hexId);
         }
         lastClaimAt[tokenId] = uint64(block.timestamp);
         _take(h, tokenId, 0);
@@ -249,8 +274,7 @@ contract ChogWorldOrder is Ownable, Pausable, ReentrancyGuard, Multicall, EIP712
         _requireOwner(tokenId);
         if (block.timestamp > expiry) revert CheckinExpired();
 
-        bytes32 digest =
-            _hashTypedDataV4(keccak256(abi.encode(CHECKIN_TYPEHASH, tokenId, hexId, expiry, nonce)));
+        bytes32 digest = _hashTypedDataV4(keccak256(abi.encode(CHECKIN_TYPEHASH, tokenId, hexId, expiry, nonce)));
         if (ECDSA.recover(digest, sig) != checkinSigner) revert BadSignature();
 
         bytes32 dayKey = keccak256(abi.encode(tokenId, hexId));
@@ -334,6 +358,38 @@ contract ChogWorldOrder is Ownable, Pausable, ReentrancyGuard, Multicall, EIP712
         return hexId & unusedMask == unusedMask;
     }
 
+    function hexCount() external view returns (uint256) {
+        return hexIds.length;
+    }
+
+    function playerCount() external view returns (uint256) {
+        return players.length;
+    }
+
+    /// @notice Paged list of every district ever claimed, in claim order.
+    function getHexes(uint256 offset, uint256 limit) external view returns (HexView[] memory out) {
+        uint256 n = _pageSize(hexIds.length, offset, limit);
+        out = new HexView[](n);
+        for (uint256 i; i < n; ++i) {
+            uint64 id = hexIds[offset + i];
+            Hex memory h = hexes[id];
+            out[i] = HexView(
+                id, h.tokenId, stats[h.tokenId].tagColor, h.fortify, h.refreshedAt, h.heldSince, strengthOf(id)
+            );
+        }
+    }
+
+    /// @notice Paged list of every registered Chog, in registration order.
+    function getPlayers(uint256 offset, uint256 limit) external view returns (PlayerView[] memory out) {
+        uint256 n = _pageSize(players.length, offset, limit);
+        out = new PlayerView[](n);
+        for (uint256 i; i < n; ++i) {
+            uint16 id = players[offset + i];
+            Stats memory st = stats[id];
+            out[i] = PlayerView(id, st.power, st.tagColor, heldSeconds[season][id], bonusUntil[id], lastRaidAt[id]);
+        }
+    }
+
     function domainSeparator() external view returns (bytes32) {
         return _domainSeparatorV4();
     }
@@ -354,6 +410,12 @@ contract ChogWorldOrder is Ownable, Pausable, ReentrancyGuard, Multicall, EIP712
         uint256 aliveUntil = uint256(h.refreshedAt) + DECAY_PERIOD;
         uint256 to = block.timestamp < aliveUntil ? block.timestamp : aliveUntil;
         if (to > from) heldSeconds[season][h.tokenId] += to - from;
+    }
+
+    function _pageSize(uint256 total, uint256 offset, uint256 limit) private pure returns (uint256) {
+        if (offset >= total) return 0;
+        uint256 left = total - offset;
+        return limit < left ? limit : left;
     }
 
     function _power(uint16 tokenId) private view returns (uint256 p) {
