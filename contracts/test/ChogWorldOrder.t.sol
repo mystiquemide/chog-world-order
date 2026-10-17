@@ -299,6 +299,15 @@ contract ChogWorldOrderTest is Test {
         assertEq(hs[1].strength, game.strengthOf(NYC));
     }
 
+    function test_ConstructorRejectsZeroAddresses() public {
+        vm.expectRevert(ChogWorldOrder.ZeroAddress.selector);
+        new ChogWorldOrder(IERC721(address(0)), IERC20(address(token)), _root(), signer, owner);
+        vm.expectRevert(ChogWorldOrder.ZeroAddress.selector);
+        new ChogWorldOrder(IERC721(address(nft)), IERC20(address(0)), _root(), signer, owner);
+        vm.expectRevert(ChogWorldOrder.ZeroAddress.selector);
+        new ChogWorldOrder(IERC721(address(nft)), IERC20(address(token)), _root(), address(0), owner);
+    }
+
     function test_PagingClamps() public {
         _claim(alice, A1, LAGOS);
         _claim(bob, B1, NYC);

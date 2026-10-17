@@ -5,3 +5,7 @@ node_modules/
 .next/
 out/
 cache/
+
+# forge script output
+contracts/broadcast/
+contracts/cache/

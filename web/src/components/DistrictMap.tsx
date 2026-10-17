@@ -1,11 +1,13 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { GeolocateControl, Map as MapLibre, NavigationControl, type GeoJSONSource, type MapMouseEvent } from "maplibre-gl";
+import { GeolocateControl, Map as MapLibre, NavigationControl, setWorkerUrl, type GeoJSONSource, type MapMouseEvent } from "maplibre-gl";
 import type { Feature, FeatureCollection } from "geojson";
 import { cellToBoundary, cellToLatLng, latLngToCell, polygonToCells } from "h3-js";
 import { H3_RES, tagColor } from "@/lib/config";
 import { fullStrength, liveStrength, nowSec, type GameState } from "@/lib/game";
+
+setWorkerUrl("/maplibre/maplibre-gl-worker.mjs");
 
 const STYLE = "https://tiles.openfreemap.org/styles/dark";
 const GRID_MIN_ZOOM = 8;

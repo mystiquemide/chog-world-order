@@ -1605,6 +1605,11 @@ export const gameAbi = [
     "type": "error",
     "name": "WrongPhase",
     "inputs": []
+  },
+  {
+    "type": "error",
+    "name": "ZeroAddress",
+    "inputs": []
   }
 ] as const;
 

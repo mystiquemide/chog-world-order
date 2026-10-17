@@ -132,11 +132,15 @@ contract ChogWorldOrder is Ownable, Pausable, ReentrancyGuard, Multicall, EIP712
     error CheckinExpired();
     error CheckinUsed();
     error WrongPhase();
+    error ZeroAddress();
 
     constructor(IERC721 chog_, IERC20 chogToken_, bytes32 statsRoot_, address checkinSigner_, address owner_)
         Ownable(owner_)
         EIP712("ChogWorldOrder", "1")
     {
+        if (address(chog_) == address(0) || address(chogToken_) == address(0) || checkinSigner_ == address(0)) {
+            revert ZeroAddress();
+        }
         chog = chog_;
         chogToken = chogToken_;
         statsRoot = statsRoot_;

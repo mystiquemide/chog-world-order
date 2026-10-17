@@ -6,10 +6,12 @@
     "snapshot": "tsx snapshot.ts",
     "stats": "tsx stats.ts",
     "merkle": "tsx merkle.ts",
-    "abi": "tsx abi.ts"
+    "abi": "tsx abi.ts",
+    "thumbs": "tsx thumbs.ts"
   },
   "dependencies": {
     "@openzeppelin/merkle-tree": "^1.0.8",
+    "sharp": "0.35.5",
     "viem": "^2.57.7"
   },
   "devDependencies": {
