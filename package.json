@@ -1,0 +1,12 @@
+{
+  "name": "chog-world-order",
+  "private": true,
+  "packageManager": "pnpm@9.15.9",
+  "scripts": {
+    "snapshot": "pnpm --filter scripts snapshot",
+    "stats": "pnpm --filter scripts stats",
+    "merkle": "pnpm --filter scripts merkle",
+    "dev": "pnpm --filter web dev",
+    "build": "pnpm --filter web build"
+  }
+}
