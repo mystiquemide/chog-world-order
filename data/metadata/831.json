@@ -1,0 +1,57 @@
+{
+  "tokenId": 831,
+  "tokenURI": "ipfs://bafybeid4ybujnscdipkno7ps5utqelp5ry5ryreqhay3zhgk3a6x4jruqu/323.json",
+  "name": "CHOG #323",
+  "description": "CHOG — a 1969-piece collection on Monad.",
+  "image": "ipfs://bafybeihau2egcccbdxymeckmmbrqytbfor5gkt3en6d5fsbueymdbq7g6e/323.webp",
+  "attributes": [
+    {
+      "trait_type": "Background",
+      "value": "Soft Lavender"
+    },
+    {
+      "trait_type": "Aura",
+      "value": "Royal Blue Aura"
+    },
+    {
+      "trait_type": "Base",
+      "value": "Origin"
+    },
+    {
+      "trait_type": "Skin",
+      "value": "Black"
+    },
+    {
+      "trait_type": "Side",
+      "value": "Right"
+    },
+    {
+      "trait_type": "Body",
+      "value": "Aqua Tuxedo"
+    },
+    {
+      "trait_type": "Mouth",
+      "value": "Lip Bite"
+    },
+    {
+      "trait_type": "Eyes",
+      "value": "Gradient visor"
+    },
+    {
+      "trait_type": "Head",
+      "value": "Gray Bucket Cap"
+    },
+    {
+      "trait_type": "Form",
+      "value": "Chog"
+    },
+    {
+      "trait_type": "Tier",
+      "value": "Common"
+    },
+    {
+      "trait_type": "Naked",
+      "value": "No"
+    }
+  ]
+}

@@ -1,0 +1,61 @@
+{
+  "tokenId": 91,
+  "tokenURI": "ipfs://bafybeid4ybujnscdipkno7ps5utqelp5ry5ryreqhay3zhgk3a6x4jruqu/1552.json",
+  "name": "CHOG #1552",
+  "description": "CHOG — a 1969-piece collection on Monad.",
+  "image": "ipfs://bafybeihau2egcccbdxymeckmmbrqytbfor5gkt3en6d5fsbueymdbq7g6e/1552.webp",
+  "attributes": [
+    {
+      "trait_type": "Background",
+      "value": "Deep Aqua"
+    },
+    {
+      "trait_type": "Aura",
+      "value": "Rose Aura"
+    },
+    {
+      "trait_type": "Base",
+      "value": "Origin"
+    },
+    {
+      "trait_type": "Skin",
+      "value": "Origin"
+    },
+    {
+      "trait_type": "Side",
+      "value": "Left"
+    },
+    {
+      "trait_type": "Body",
+      "value": "Red 143 Jersey"
+    },
+    {
+      "trait_type": "Mouth",
+      "value": "Grit"
+    },
+    {
+      "trait_type": "Eyes",
+      "value": "fire laser"
+    },
+    {
+      "trait_type": "Head",
+      "value": "Buttcoin Cap"
+    },
+    {
+      "trait_type": "Accessory",
+      "value": "Red Candle"
+    },
+    {
+      "trait_type": "Form",
+      "value": "Chog"
+    },
+    {
+      "trait_type": "Tier",
+      "value": "Uncommon"
+    },
+    {
+      "trait_type": "Naked",
+      "value": "No"
+    }
+  ]
+}

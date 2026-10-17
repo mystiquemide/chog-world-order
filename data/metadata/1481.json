@@ -1,0 +1,17 @@
+{
+  "tokenId": 1481,
+  "tokenURI": "ipfs://bafybeid4ybujnscdipkno7ps5utqelp5ry5ryreqhay3zhgk3a6x4jruqu/973.json",
+  "name": "CHOG #973 — Frogger",
+  "description": "CHOG — a 1969-piece collection on Monad.",
+  "image": "ipfs://bafybeihau2egcccbdxymeckmmbrqytbfor5gkt3en6d5fsbueymdbq7g6e/973.webp",
+  "attributes": [
+    {
+      "trait_type": "Base",
+      "value": "1:1"
+    },
+    {
+      "trait_type": "Tier",
+      "value": "Legendary"
+    }
+  ]
+}
