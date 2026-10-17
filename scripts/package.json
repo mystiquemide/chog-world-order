@@ -5,7 +5,8 @@
   "scripts": {
     "snapshot": "tsx snapshot.ts",
     "stats": "tsx stats.ts",
-    "merkle": "tsx merkle.ts"
+    "merkle": "tsx merkle.ts",
+    "abi": "tsx abi.ts"
   },
   "dependencies": {
     "@openzeppelin/merkle-tree": "^1.0.8",

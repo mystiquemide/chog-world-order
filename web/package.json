@@ -6,7 +6,10 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "sync-data": "mkdir -p public/data && cp ../data/proofs.json ../data/stats.json public/data/",
+    "predev": "pnpm sync-data",
+    "prebuild": "pnpm sync-data"
   },
   "dependencies": {
     "@rainbow-me/rainbowkit": "2",
@@ -22,6 +25,7 @@
   "devDependencies": {
     "@eslint/eslintrc": "^3",
     "@tailwindcss/postcss": "^4",
+    "@types/geojson": "^7946.0.16",
     "@types/node": "^20",
     "@types/react": "^19",
     "@types/react-dom": "^19",
