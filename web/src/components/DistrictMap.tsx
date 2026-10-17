@@ -164,5 +164,5 @@ export function DistrictMap({ state, mine, selected, focus, onSelect }: Props) {
     map.current.flyTo({ center: [lng, lat], zoom: Math.max(map.current.getZoom(), 9) });
   }, [focus]);
 
-  return <div ref={container} className="absolute inset-0" />;
+  return <div ref={container} style={{ position: "absolute", inset: 0 }} />;
 }

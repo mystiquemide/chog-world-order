@@ -15,7 +15,7 @@
     "@rainbow-me/rainbowkit": "2",
     "@tanstack/react-query": "^5.104.4",
     "h3-js": "^4.5.0",
-    "maplibre-gl": "^6.14.0",
+    "maplibre-gl": "^5.24.0",
     "next": "15.5.28",
     "react": "19.1.0",
     "react-dom": "19.1.0",
