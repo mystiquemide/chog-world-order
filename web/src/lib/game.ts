@@ -124,9 +124,9 @@ export function liveStrength(d: District, players: Map<number, Player>, now: num
   return Math.floor((fullStrength(d, players) * (DECAY - age)) / DECAY);
 }
 
-export function pendingSeconds(d: District, seasonStart: number, now: number) {
+export function pendingSeconds(d: District, seasonStart: number, seasonEnd: number, now: number) {
   const from = Math.max(d.heldSince, seasonStart);
-  const to = Math.min(now, d.refreshedAt + DECAY);
+  const to = Math.min(now, d.refreshedAt + DECAY, seasonEnd);
   return Math.max(0, to - from);
 }
 
@@ -140,7 +140,7 @@ export function standings(state: GameState, now: number): Standing[] {
   for (const d of state.districts) {
     const row = rows.get(d.tokenId);
     if (!row) continue;
-    row.seconds += pendingSeconds(d, state.seasonStart, now);
+    row.seconds += pendingSeconds(d, state.seasonStart, state.seasonEnd, now);
     if (liveStrength(d, state.players, now) > 0) row.districts += 1;
   }
   return [...rows.values()]

@@ -811,6 +811,21 @@ export const gameAbi = [
         "name": "commitBlock",
         "type": "uint64",
         "internalType": "uint64"
+      },
+      {
+        "name": "attack",
+        "type": "uint32",
+        "internalType": "uint32"
+      },
+      {
+        "name": "defense",
+        "type": "uint32",
+        "internalType": "uint32"
+      },
+      {
+        "name": "defender",
+        "type": "uint16",
+        "internalType": "uint16"
       }
     ],
     "stateMutability": "view"

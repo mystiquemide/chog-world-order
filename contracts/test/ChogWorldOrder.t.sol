@@ -342,7 +342,7 @@ contract ChogWorldOrderTest is Test {
         assertFalse(_raid(alice, A1, LAGOS, false));
         (uint16 holder,,,,) = game.hexes(LAGOS);
         assertEq(holder, B1);
-        (, uint64 commitBlock) = game.pendingRaid(A1);
+        (, uint64 commitBlock,,,) = game.pendingRaid(A1);
         assertEq(commitBlock, 0);
     }
 
@@ -466,6 +466,35 @@ contract ChogWorldOrderTest is Test {
         assertEq(holder, B1);
     }
 
+    function test_RaidOddsFixedAtCommit() public {
+        _claim(bob, B1, LAGOS);
+        vm.prank(alice);
+        game.commitRaid(A1, LAGOS);
+        uint64 expiry = uint64(block.timestamp + 1 hours);
+        bytes memory sig = _sign(A1, LAGOS, expiry, 1);
+        vm.prank(alice);
+        game.checkin(A1, LAGOS, expiry, 1, sig);
+        assertEq(game.powerOf(A1), 125);
+        vm.roll(block.number + 3);
+        vm.expectEmit(true, true, true, true);
+        emit ChogWorldOrder.RaidResolved(A1, LAGOS, B1, _wouldWin(A1, LAGOS, 100, 100), false, 100, 100);
+        game.resolveRaid(A1);
+    }
+
+    function test_RaidVoidWhenDistrictChangesHands() public {
+        _claim(bob, B1, LAGOS);
+        vm.prank(alice);
+        game.commitRaid(A1, LAGOS);
+        vm.warp(block.timestamp + 72 hours);
+        _claim(bob, B2, LAGOS);
+        vm.roll(block.number + 3);
+        vm.expectEmit(true, true, true, true);
+        emit ChogWorldOrder.RaidResolved(A1, LAGOS, B2, false, false, 100, 100);
+        game.resolveRaid(A1);
+        (uint16 holder,,,,) = game.hexes(LAGOS);
+        assertEq(holder, B2);
+    }
+
     // ---------------------------------------------------------------- fortify
 
     function test_FortifyCapAndCost() public {
@@ -581,6 +610,15 @@ contract ChogWorldOrderTest is Test {
         _raid(alice, A1, LAGOS, true);
         assertEq(game.heldSeconds(2, B1), 3 hours);
         assertEq(game.heldSeconds(1, B1), 0);
+    }
+
+    function test_PointsStopAtSeasonEnd() public {
+        vm.warp(game.seasonEnd() - 10 hours);
+        _claim(bob, B1, LAGOS);
+        vm.warp(block.timestamp + 15 hours);
+        assertEq(game.pendingSeconds(LAGOS), 10 hours);
+        _raid(alice, A1, LAGOS, true);
+        assertEq(game.heldSeconds(1, B1), 10 hours);
     }
 
     function test_PayoutOnlyOwnerAndWindow() public {

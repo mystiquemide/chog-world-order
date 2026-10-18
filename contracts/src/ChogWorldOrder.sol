@@ -50,9 +50,13 @@ contract ChogWorldOrder is Ownable, Pausable, ReentrancyGuard, Multicall, EIP712
         uint64 heldSince;
     }
 
+    /// Attack and defense are fixed at commit, so nobody can change the odds after the seed is known.
     struct Raid {
         uint64 hexId;
         uint64 commitBlock;
+        uint32 attack;
+        uint32 defense;
+        uint16 defender;
     }
 
     struct HexView {
@@ -224,8 +228,11 @@ contract ChogWorldOrder is Ownable, Pausable, ReentrancyGuard, Multicall, EIP712
         if (strengthOf(hexId) == 0) revert HexAbandoned();
         if (h.tokenId == attacker || chog.ownerOf(h.tokenId) == msg.sender) revert OwnHex();
 
+        uint256 defense = strengthOf(hexId);
+        if (bonusUntil[h.tokenId] > block.timestamp) defense = (defense * BONUS_BPS) / 10_000;
+
         lastRaidAt[attacker] = uint64(block.timestamp);
-        pendingRaid[attacker] = Raid(hexId, uint64(block.number));
+        pendingRaid[attacker] = Raid(hexId, uint64(block.number), uint32(_power(attacker)), uint32(defense), h.tokenId);
         emit RaidCommitted(attacker, hexId, h.tokenId, uint64(block.number));
     }
 
@@ -247,13 +254,10 @@ contract ChogWorldOrder is Ownable, Pausable, ReentrancyGuard, Multicall, EIP712
             return;
         }
 
-        uint256 attack = _power(attacker);
-        uint256 defense = strengthOf(r.hexId);
-        if (defense != 0 && bonusUntil[defender] > block.timestamp) {
-            defense = (defense * BONUS_BPS) / 10_000;
-        }
-        // A raid on a Chog now held by the same wallet does nothing.
-        if (defender == attacker || chog.ownerOf(defender) == chog.ownerOf(attacker)) {
+        uint256 attack = r.attack;
+        uint256 defense = r.defense;
+        // A raid does nothing if the district changed hands or the same wallet now holds both Chogs.
+        if (defender != r.defender || chog.ownerOf(defender) == chog.ownerOf(attacker)) {
             emit RaidResolved(attacker, r.hexId, defender, false, false, attack, defense);
             return;
         }
@@ -340,6 +344,7 @@ contract ChogWorldOrder is Ownable, Pausable, ReentrancyGuard, Multicall, EIP712
         uint256 from = h.heldSince > seasonStart ? h.heldSince : seasonStart;
         uint256 aliveUntil = uint256(h.refreshedAt) + DECAY_PERIOD;
         uint256 to = block.timestamp < aliveUntil ? block.timestamp : aliveUntil;
+        if (to > seasonEnd) to = seasonEnd;
         return to > from ? to - from : 0;
     }
 
@@ -413,6 +418,7 @@ contract ChogWorldOrder is Ownable, Pausable, ReentrancyGuard, Multicall, EIP712
         uint256 from = h.heldSince > seasonStart ? h.heldSince : seasonStart;
         uint256 aliveUntil = uint256(h.refreshedAt) + DECAY_PERIOD;
         uint256 to = block.timestamp < aliveUntil ? block.timestamp : aliveUntil;
+        if (to > seasonEnd) to = seasonEnd;
         if (to > from) heldSeconds[season][h.tokenId] += to - from;
     }
 
