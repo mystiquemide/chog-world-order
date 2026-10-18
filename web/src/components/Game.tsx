@@ -18,7 +18,7 @@ import { Sheet, type RaidResult } from "./Sheet";
 
 const DistrictMap = dynamic(() => import("./DistrictMap").then((m) => m.DistrictMap), { ssr: false });
 
-const bar = "inline-flex min-h-11 items-center justify-center whitespace-nowrap rounded-full border border-line px-3 text-xs font-semibold hover:border-chrome md:min-h-9";
+const bar = "inline-flex min-h-11 items-center justify-center whitespace-nowrap rounded-full border border-line px-2.5 min-[400px]:px-3 text-xs font-semibold hover:border-chrome md:min-h-9";
 
 type Toast = { id: string; text: string; cell: string; loss: boolean };
 
@@ -146,20 +146,29 @@ export function Game({ mode }: { mode: Mode }) {
       <div className="pointer-events-none absolute inset-x-0 top-0 flex flex-col">
         {mode === "practice" && (
           <div className="pointer-events-auto bg-chrome px-4 py-1 text-center font-display text-[11px] uppercase">
-            Practice map. Test Chogs, not the real game. <Link href="/" className="inline-block py-1 underline">Real map</Link>
+            Practice map<span className="hidden sm:inline">. Test Chogs, not the real game</span>. <Link href="/" className="inline-block py-1 underline">Real map</Link>
           </div>
         )}
         <header className="pointer-events-auto flex flex-wrap items-center gap-2 bg-bg/80 px-3 py-2 backdrop-blur">
           <Link href={mode === "practice" ? "/practice" : "/"} className="mr-auto flex min-h-11 items-center gap-2" aria-label="Chog World Order home">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src="/logo.svg" alt="" width={28} height={28} />
-            <span className="font-display text-xs uppercase sm:text-sm">Chog World Order</span>
+            <span className="hidden font-display text-xs uppercase min-[360px]:inline sm:text-sm">Chog World Order</span>
           </Link>
-          <nav className="order-last flex w-full gap-2 md:order-none md:w-auto">
-            <button className={`${bar} flex-1 font-mono uppercase md:flex-none`} onClick={() => setSeasonInfo(true)} disabled={!s}>
-              {s ? (left > 0 ? `Season ${s.season} . ${duration(left)}` : `Season ${s.season} . ended`) : GAME[mode] ? "Loading" : "Preseason"}
+          <nav className="order-last flex w-full min-w-0 gap-2 md:order-none md:w-auto">
+            <button className={`${bar} min-w-0 flex-1 font-mono uppercase md:flex-none`} onClick={() => setSeasonInfo(true)} disabled={!s} aria-label="Season details">
+              {s ? (
+                <span>
+                  <span className="min-[400px]:hidden">S{s.season}</span>
+                  <span className="hidden min-[400px]:inline">Season {s.season}</span>
+                  {left > 0 ? ` . ${duration(left)}` : " . ended"}
+                </span>
+              ) : GAME[mode] ? "Loading" : "Preseason"}
             </button>
-            <button className={bar} onClick={() => setHelp(true)}>How to play</button>
+            <button className={bar} onClick={() => setHelp(true)} aria-label="How to play">
+              <span className="min-[400px]:hidden">Help</span>
+              <span className="hidden min-[400px]:inline">How to play</span>
+            </button>
             <button className={bar} onClick={() => setBoard((b) => !b)} aria-expanded={board}>Leaderboard</button>
           </nav>
           <Wallet />
@@ -274,7 +283,7 @@ function HowTo({ mode, onClose }: { mode: Mode; onClose: () => void }) {
     ["Claim", "Tap an empty district and tag it with your Chog. Each district earns 1 point per hour you hold it."],
     ["Raid", "Tap a district held by another Chog and hold the raid button. Your attack vs their defense sets the odds. Win and the district is yours, with half its fortification."],
     ["Defend", "Paint fades to nothing over 3 days. Refresh it, lock $CHOG in it to make it tougher, or check in there in person for +25% power for 24h."],
-    ["Win", "Seasons last 7 days. The top Chogs on the leaderboard get paid from the $CHOG prize pool. Tap the season timer for the details."],
+    ["Win", "Seasons last 7 days. The top 3 Chogs on the leaderboard split the $CHOG prize pool 50/30/20. Tap the season timer for the details."],
   ];
   return (
     <Modal title="How to play" onClose={onClose}>
@@ -307,12 +316,16 @@ function HowTo({ mode, onClose }: { mode: Mode; onClose: () => void }) {
 function SeasonInfo({ mode, state, now, onClose }: { mode: Mode; state: GameState; now: number; onClose: () => void }) {
   const pool = useReadContract({ address: state.chogToken, abi: erc20Abi, functionName: "balanceOf", args: [state.address] });
   const ended = now >= state.seasonEnd;
+  const unit = `${mode === "practice" ? "test " : ""}$CHOG`;
+  const chog = (wei: bigint) => Number(formatEther(wei)).toLocaleString(undefined, { maximumFractionDigits: 2 });
   const fmt = (t: number) => new Date(t * 1000).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
   const rows: [string, React.ReactNode][] = [
     ["Started", fmt(state.seasonStart)],
     [ended ? "Ended" : "Ends", `${fmt(state.seasonEnd)}${ended ? "" : ` (in ${duration(state.seasonEnd - now)})`}`],
-    ["Prize pool", pool.data !== undefined ? `${Number(formatEther(pool.data)).toLocaleString()} ${mode === "practice" ? "test " : ""}$CHOG` : "..."],
+    ["Prize pool", pool.data !== undefined ? `${chog(pool.data)} ${unit}` : "..."],
+    ["Paid places", "Top 3 by points"],
   ];
+  const split = [5000n, 3000n, 2000n];
   return (
     <Modal title={`Season ${state.season}`} onClose={onClose}>
       <dl className="space-y-2">
@@ -323,10 +336,23 @@ function SeasonInfo({ mode, state, now, onClose }: { mode: Mode; state: GameStat
           </div>
         ))}
       </dl>
+      <ol className="space-y-1 rounded-lg border border-line p-3">
+        {split.map((bps, i) => (
+          <li key={i} className="flex justify-between font-mono text-sm">
+            <span>{["1st", "2nd", "3rd"][i]} place</span>
+            <span>
+              {Number(bps) / 100}%{pool.data ? ` . ${chog((pool.data * bps) / 10_000n)} ${unit}` : ""}
+            </span>
+          </li>
+        ))}
+      </ol>
+      {pool.data === 0n && (
+        <p className="text-sm">The pool is empty right now, so this season pays nothing unless $CHOG is added before it ends.</p>
+      )}
       <ul className="list-disc space-y-2 pl-4 text-sm text-muted">
         <li>Every live district earns its Chog 1 point per hour. Faded districts stop earning.</li>
         <li>When the timer runs out, the leaderboard locks and anyone can start the next season onchain.</li>
-        <li>In the 3 days after a season ends, the game owner pays the top Chogs from the pool. Each payout is a public transaction.</li>
+        <li>In the 3 days after a season ends, the game owner sends the top 3 their share of the pool by hand. Each payout is a public transaction.</li>
         <li>The pool is the $CHOG held by the game contract, including $CHOG locked in fortified districts.</li>
         {mode === "practice" && <li>Practice prizes are test $CHOG with no value.</li>}
       </ul>

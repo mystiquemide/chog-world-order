@@ -81,6 +81,11 @@ export function Sheet({ mode, state, owned, chog, setChog, cell, now, onResult, 
   const [fortifyPoints, setFortifyPoints] = useState(1);
   const [localError, setLocalError] = useState<string>();
   const [checking, setChecking] = useState(false);
+  const [summary, setSummary] = useState(true);
+
+  useEffect(() => {
+    if (cell) setSummary(false);
+  }, [cell]);
   const autoResolved = useRef<bigint>(0n);
 
   useEffect(() => {
@@ -477,7 +482,15 @@ export function Sheet({ mode, state, owned, chog, setChog, cell, now, onResult, 
 
   return (
     <Panel>
-      {picker}
+      {owned.length > 0 && (
+        <button className="-my-2 flex min-h-11 w-full items-center justify-between gap-2 text-left md:hidden" onClick={() => setSummary((o) => !o)} aria-expanded={summary}>
+          <span className="font-mono text-xs text-muted">
+            {chog !== undefined ? `Chog #${chog} . ${me?.districts ?? 0} districts . ${pts(me?.seconds ?? 0)} pts` : "Your Chogs"}
+          </span>
+          <span className="text-xs font-semibold text-chrome">{summary ? "Hide" : "Show"}</span>
+        </button>
+      )}
+      <div className={summary || owned.length === 0 ? "" : "hidden md:block"}>{picker}</div>
       <div className="space-y-2 border-t border-line pt-3">
         {cell && commitBlock === 0n && (
           <p className="text-xs uppercase tracking-wide text-muted">

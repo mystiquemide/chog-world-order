@@ -38,7 +38,7 @@ pnpm snapshot && pnpm stats && pnpm merkle
 | Practice Chog (mock NFT) | [`0x8F9dc712cc7d0B08Ce61046E7986e2A6232c5035`](https://monadscan.com/address/0x8F9dc712cc7d0B08Ce61046E7986e2A6232c5035) |
 | Practice $CHOG (mock token) | [`0x4D06F179294331036eF6fb5d704E38aE82487A8D`](https://monadscan.com/address/0x4D06F179294331036eF6fb5d704E38aE82487A8D) |
 
-All four are on Monad mainnet (chain 143) with source verified on Sourcify. The owner can pause the game and pay out the season's $CHOG prize pool in the 3 days after a season ends. Source is in `contracts/src`. The game reads district and player state through paged views (`getHexes`, `getPlayers`), so the map doesn't depend on log history.
+All four are on Monad mainnet (chain 143) with source verified on Sourcify. The owner can pause the game and pays the season's $CHOG prize pool to the top 3 Chogs by points (50/30/20) in the 3 days after a season ends. An empty pool pays nothing. Source is in `contracts/src`. The game reads district and player state through paged views (`getHexes`, `getPlayers`), so the map doesn't depend on log history.
 
 ## Run it
 
