@@ -12,6 +12,7 @@ import {
   BONUS_BPS,
   CHOG_PER_STRENGTH,
   CLAIM_COOLDOWN,
+  DECAY,
   GAME,
   RAID_COOLDOWN,
   RAID_DELAY,
@@ -233,7 +234,8 @@ export function Sheet({ mode, state, owned, chog, setChog, cell, now, onResult, 
       {chog !== undefined && (
         <p className="font-mono text-xs text-muted">
           Power <span className="text-text">{power?.toString() ?? proofFor(chog)?.power ?? "?"}</span>
-          {bonusOn && <span className="text-text"> (+25%)</span>} . {me?.districts ?? 0} districts . {me?.points ?? 0} pts
+          {bonusOn && <span className="text-text"> (+25%)</span>} . {me?.districts ?? 0} districts .{" "}
+          <span className="text-text">{((me?.seconds ?? 0) / 3600).toFixed(3)}</span> pts
         </p>
       )}
       {mode === "practice" && owned.length > 0 && (
@@ -245,7 +247,36 @@ export function Sheet({ mode, state, owned, chog, setChog, cell, now, onResult, 
     </div>
   );
 
-  let action: React.ReactNode = <p className="text-sm text-muted">Tap any district to act.</p>;
+  const myTurf = state ? state.districts.filter((x) => owned.includes(x.tokenId) && liveStrength(x, state.players, now) > 0) : [];
+  const rivals = state ? state.districts.filter((x) => !owned.includes(x.tokenId) && liveStrength(x, state.players, now) > 0) : [];
+  const findRival = () => {
+    const pick = rivals[Math.floor(Math.random() * rivals.length)];
+    if (pick) onFocus(pick.cell);
+  };
+
+  let action: React.ReactNode = (
+    <div className="space-y-2">
+      {myTurf.length > 0 ? (
+        <div className="space-y-1">
+          <h3 className="font-display text-xs uppercase text-muted">Your turf</h3>
+          {myTurf.slice(0, 5).map((x) => (
+            <button key={x.cell} className="flex w-full items-center gap-2 rounded-lg p-1 text-left hover:bg-line" onClick={() => onFocus(x.cell)}>
+              <ChogImg id={x.tokenId} color={x.tagColor} size={24} />
+              <span className="flex-1 font-mono text-xs">#{x.tokenId}</span>
+              <span className="font-mono text-xs text-muted">fades in {duration(x.refreshedAt + DECAY - now)}</span>
+            </button>
+          ))}
+        </div>
+      ) : (
+        <p className="text-sm text-muted">Tap an empty district to claim it.</p>
+      )}
+      {rivals.length > 0 ? (
+        <button className={ghost} onClick={findRival}>Find a rival to raid</button>
+      ) : (
+        <p className="text-xs text-muted">No rivals on the map yet.</p>
+      )}
+    </div>
+  );
 
   if (commitBlock > 0n && chog !== undefined) {
     const left = block !== undefined ? Number(commitBlock + RAID_DELAY + 1n - block) : undefined;
@@ -334,7 +365,7 @@ export function Sheet({ mode, state, owned, chog, setChog, cell, now, onResult, 
             <div className="flex-1 space-y-1">
               <p className="text-sm">Your turf. Chog #{d.tokenId}</p>
               <StrengthBar value={strength} full={full} color={tag} />
-              <p className="font-mono text-xs text-muted">Strength {strength}/{full} . held {duration(now - d.heldSince)}</p>
+              <p className="font-mono text-xs text-muted">Strength {strength}/{full} . held {duration(now - d.heldSince)} . fades in {duration(d.refreshedAt + DECAY - now)}</p>
             </div>
           </div>
           <div className="flex flex-wrap gap-2">

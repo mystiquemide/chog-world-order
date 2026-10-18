@@ -93,6 +93,15 @@ export function Game({ mode }: { mode: Mode }) {
   const [chog, setChog] = useState<number>();
   const [board, setBoard] = useState(false);
   const [result, setResult] = useState<RaidResult>();
+  const [help, setHelp] = useState(false);
+
+  useEffect(() => {
+    if (!localStorage.getItem("cwo-howto")) setHelp(true);
+  }, []);
+  const closeHelp = () => {
+    localStorage.setItem("cwo-howto", "1");
+    setHelp(false);
+  };
 
   const ownedIds = useMemo(() => owned.data ?? [], [owned.data]);
   const mine = useMemo(() => new Set(ownedIds), [ownedIds]);
@@ -132,6 +141,9 @@ export function Game({ mode }: { mode: Mode }) {
             {s ? (left > 0 ? `Season ${s.season} . ${duration(left)}` : `Season ${s.season} . ending`) : GAME[mode] ? "loading" : "preseason"}
           </div>
           <div className="flex items-center gap-2">
+            <button className="rounded-full border border-line px-3 py-1.5 text-xs font-semibold hover:border-chrome" onClick={() => setHelp(true)} aria-label="How to play">
+              ?
+            </button>
             <button className="rounded-full border border-line px-3 py-1.5 text-xs font-semibold hover:border-chrome" onClick={() => setBoard((b) => !b)}>
               Board
             </button>
@@ -190,6 +202,8 @@ export function Game({ mode }: { mode: Mode }) {
         onFocus={flyTo}
       />
 
+      {help && <HowTo mode={mode} onClose={closeHelp} />}
+
       {result && (
         <div className="absolute inset-x-0 bottom-0 z-20 p-4" onClick={() => setResult(undefined)}>
           <div className={`rounded-xl border bg-panel p-6 text-center ${result.won ? "splatter border-chrome" : "drip border-loss"}`}>
@@ -216,5 +230,36 @@ export function Game({ mode }: { mode: Mode }) {
         </div>
       )}
     </main>
+  );
+}
+
+function HowTo({ mode, onClose }: { mode: Mode; onClose: () => void }) {
+  const steps = [
+    ["Claim", "Tap an empty district and tag it with your Chog. Each district earns 1 point per hour you hold it."],
+    ["Raid", "Tap a district held by another Chog and hold the raid button. Your power vs their strength sets the odds. Win and the district is yours, with half its fortification."],
+    ["Defend", "Paint fades to nothing over 3 days. Refresh it, lock $CHOG in it to make it tougher, or check in there in person for +25% power for 24h."],
+    ["Win", "Seasons last 7 days. The top Chogs on the board at the end get paid from the $CHOG prize pool."],
+  ];
+  return (
+    <div className="absolute inset-0 z-30 flex items-center justify-center bg-bg/70 p-4" onClick={onClose}>
+      <div className="w-full max-w-md space-y-4 rounded-xl border border-line bg-panel p-5" onClick={(e) => e.stopPropagation()}>
+        <h2 className="font-display text-xl uppercase">How to play</h2>
+        <ol className="space-y-3">
+          {steps.map(([title, text], i) => (
+            <li key={title} className="flex gap-3">
+              <span className="font-mono text-sm text-chrome">{i + 1}</span>
+              <div>
+                <p className="font-display text-sm uppercase">{title}</p>
+                <p className="text-sm text-muted">{text}</p>
+              </div>
+            </li>
+          ))}
+        </ol>
+        {mode === "practice" && <p className="text-xs text-muted">Practice uses free test Chogs and test $CHOG. Rival Chogs already hold districts, so you can raid right away.</p>}
+        <button className="w-full rounded-full bg-chrome px-4 py-2 text-sm font-semibold text-text hover:brightness-110" onClick={onClose}>
+          Got it
+        </button>
+      </div>
+    </div>
   );
 }
