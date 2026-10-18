@@ -48,6 +48,7 @@ contract ChogWorldOrder is Ownable, Pausable, ReentrancyGuard, Multicall, EIP712
         uint64 refreshedAt;
         uint32 fortify;
         uint64 heldSince;
+        uint64 settledAt;
     }
 
     /// Attack and defense are fixed at commit, so nobody can change the odds after the seed is known.
@@ -66,6 +67,7 @@ contract ChogWorldOrder is Ownable, Pausable, ReentrancyGuard, Multicall, EIP712
         uint32 fortify;
         uint64 refreshedAt;
         uint64 heldSince;
+        uint64 settledAt;
         uint256 strength;
     }
 
@@ -99,6 +101,9 @@ contract ChogWorldOrder is Ownable, Pausable, ReentrancyGuard, Multicall, EIP712
     uint256 public season;
     uint64 public seasonStart;
     uint64 public seasonEnd;
+    mapping(uint256 => uint64) public seasonStartOf;
+    mapping(uint256 => uint64) public seasonEndOf;
+    mapping(uint256 => bool) public seasonPaid;
 
     event StatsRegistered(uint16 indexed tokenId, uint16 power, uint8 tagColor);
     event Claimed(uint64 indexed hexId, uint16 indexed tokenId, uint16 previous);
@@ -116,7 +121,7 @@ contract ChogWorldOrder is Ownable, Pausable, ReentrancyGuard, Multicall, EIP712
     event Fortified(uint64 indexed hexId, uint16 indexed tokenId, uint32 strength, uint256 amount);
     event CheckedIn(uint16 indexed tokenId, uint64 indexed hexId, uint64 bonusUntil);
     event SeasonEnded(uint256 indexed season, uint64 nextSeasonEnd);
-    event Payout(uint256 indexed season, address indexed to, uint256 amount);
+    event Payout(uint256 indexed season, uint16 indexed tokenId, address indexed to, uint256 amount);
 
     error NotChogOwner();
     error StatsMissing();
@@ -137,6 +142,7 @@ contract ChogWorldOrder is Ownable, Pausable, ReentrancyGuard, Multicall, EIP712
     error CheckinUsed();
     error WrongPhase();
     error ZeroAddress();
+    error BadWinners();
 
     constructor(IERC721 chog_, IERC20 chogToken_, bytes32 statsRoot_, address checkinSigner_, address owner_)
         Ownable(owner_)
@@ -149,9 +155,7 @@ contract ChogWorldOrder is Ownable, Pausable, ReentrancyGuard, Multicall, EIP712
         chogToken = chogToken_;
         statsRoot = statsRoot_;
         checkinSigner = checkinSigner_;
-        season = 1;
-        seasonStart = uint64(block.timestamp);
-        seasonEnd = uint64(block.timestamp + SEASON_LENGTH);
+        _startSeason(1);
     }
 
     // ---------------------------------------------------------------- stats
@@ -281,6 +285,9 @@ contract ChogWorldOrder is Ownable, Pausable, ReentrancyGuard, Multicall, EIP712
     {
         _requireOwner(tokenId);
         if (block.timestamp > expiry) revert CheckinExpired();
+        Hex storage h = hexes[hexId];
+        if (!h.claimed || h.tokenId != tokenId) revert NotHolder();
+        if (strengthOf(hexId) == 0) revert HexAbandoned();
 
         bytes32 digest = _hashTypedDataV4(keccak256(abi.encode(CHECKIN_TYPEHASH, tokenId, hexId, expiry, nonce)));
         if (ECDSA.recover(digest, sig) != checkinSigner) revert BadSignature();
@@ -301,16 +308,45 @@ contract ChogWorldOrder is Ownable, Pausable, ReentrancyGuard, Multicall, EIP712
     function endSeason() external {
         if (block.timestamp < seasonEnd) revert WrongPhase();
         emit SeasonEnded(season, uint64(block.timestamp + SEASON_LENGTH));
-        season += 1;
-        seasonStart = uint64(block.timestamp);
-        seasonEnd = uint64(block.timestamp + SEASON_LENGTH);
+        _startSeason(season + 1);
     }
 
-    /// @notice Pays the $CHOG prize pool. Only in the first PAYOUT_WINDOW after a season ends.
-    function payout(address to, uint256 amount) external onlyOwner nonReentrant {
+    /// @notice Credits held time on these districts to every season it falls in. Anyone can call.
+    function settle(uint64[] calldata ids) external {
+        for (uint256 i; i < ids.length; i++) {
+            Hex storage h = hexes[ids[i]];
+            if (h.claimed) _settle(h);
+        }
+    }
+
+    /// @notice Pays last season's top 3 Chogs 50/30/20 of the $CHOG pool, once, in the PAYOUT_WINDOW.
+    /// Winners must be in points order. A zero tokenId leaves that place, and its share, unpaid.
+    function payWinners(uint16[3] calldata winners) external onlyOwner nonReentrant {
         if (season == 1 || block.timestamp > uint256(seasonStart) + PAYOUT_WINDOW) revert WrongPhase();
-        emit Payout(season - 1, to, amount);
-        chogToken.safeTransfer(to, amount);
+        uint256 last = season - 1;
+        if (seasonPaid[last]) revert WrongPhase();
+        seasonPaid[last] = true;
+
+        uint256 pool = chogToken.balanceOf(address(this));
+        uint16[3] memory bps = [uint16(5_000), 3_000, 2_000];
+        uint256 prev = type(uint256).max;
+        for (uint256 i; i < 3; i++) {
+            uint16 id = winners[i];
+            if (id == 0) {
+                prev = 0;
+                continue;
+            }
+            uint256 secs = heldSeconds[last][id];
+            if (secs == 0 || secs > prev) revert BadWinners();
+            for (uint256 k; k < i; k++) {
+                if (winners[k] == id) revert BadWinners();
+            }
+            prev = secs;
+            address to = chog.ownerOf(id);
+            uint256 amount = (pool * bps[i]) / 10_000;
+            emit Payout(last, id, to, amount);
+            chogToken.safeTransfer(to, amount);
+        }
     }
 
     function pause() external onlyOwner {
@@ -341,11 +377,23 @@ contract ChogWorldOrder is Ownable, Pausable, ReentrancyGuard, Multicall, EIP712
     function pendingSeconds(uint64 hexId) public view returns (uint256) {
         Hex memory h = hexes[hexId];
         if (!h.claimed) return 0;
-        uint256 from = h.heldSince > seasonStart ? h.heldSince : seasonStart;
-        uint256 aliveUntil = uint256(h.refreshedAt) + DECAY_PERIOD;
-        uint256 to = block.timestamp < aliveUntil ? block.timestamp : aliveUntil;
-        if (to > seasonEnd) to = seasonEnd;
-        return to > from ? to - from : 0;
+        return pendingSecondsIn(hexId, season);
+    }
+
+    /// @notice Unsettled held seconds a district has earned toward season `s`.
+    function pendingSecondsIn(uint64 hexId, uint256 s) public view returns (uint256) {
+        Hex memory h = hexes[hexId];
+        if (!h.claimed) return 0;
+        return _overlap(h, s, _aliveTo(h));
+    }
+
+    /// @notice Settled seconds for season `s`, one entry per player in `players` order.
+    function getSeasonSeconds(uint256 s, uint256 offset, uint256 limit) external view returns (uint256[] memory out) {
+        uint256 n = _pageSize(players.length, offset, limit);
+        out = new uint256[](n);
+        for (uint256 i; i < n; i++) {
+            out[i] = heldSeconds[s][players[offset + i]];
+        }
     }
 
     function powerOf(uint16 tokenId) external view returns (uint256) {
@@ -383,7 +431,14 @@ contract ChogWorldOrder is Ownable, Pausable, ReentrancyGuard, Multicall, EIP712
             uint64 id = hexIds[offset + i];
             Hex memory h = hexes[id];
             out[i] = HexView(
-                id, h.tokenId, stats[h.tokenId].tagColor, h.fortify, h.refreshedAt, h.heldSince, strengthOf(id)
+                id,
+                h.tokenId,
+                stats[h.tokenId].tagColor,
+                h.fortify,
+                h.refreshedAt,
+                h.heldSince,
+                h.settledAt,
+                strengthOf(id)
             );
         }
     }
@@ -411,15 +466,41 @@ contract ChogWorldOrder is Ownable, Pausable, ReentrancyGuard, Multicall, EIP712
         h.claimed = true;
         h.refreshedAt = uint64(block.timestamp);
         h.heldSince = uint64(block.timestamp);
+        h.settledAt = uint64(block.timestamp);
         h.fortify = uint32(fortifyCarry > cap ? cap : fortifyCarry);
     }
 
-    function _settle(Hex storage h) private {
-        uint256 from = h.heldSince > seasonStart ? h.heldSince : seasonStart;
+    function _startSeason(uint256 s) private {
+        season = s;
+        seasonStart = uint64(block.timestamp);
+        seasonEnd = uint64(block.timestamp + SEASON_LENGTH);
+        seasonStartOf[s] = seasonStart;
+        seasonEndOf[s] = seasonEnd;
+    }
+
+    /// Time between settledAt and `to` that falls inside season `s`.
+    function _overlap(Hex memory h, uint256 s, uint256 to) private view returns (uint256) {
+        uint256 from = h.settledAt > seasonStartOf[s] ? h.settledAt : seasonStartOf[s];
+        uint256 end = seasonEndOf[s];
+        if (to > end) to = end;
+        return to > from ? to - from : 0;
+    }
+
+    function _aliveTo(Hex memory h) private view returns (uint256) {
         uint256 aliveUntil = uint256(h.refreshedAt) + DECAY_PERIOD;
-        uint256 to = block.timestamp < aliveUntil ? block.timestamp : aliveUntil;
-        if (to > seasonEnd) to = seasonEnd;
-        if (to > from) heldSeconds[season][h.tokenId] += to - from;
+        return block.timestamp < aliveUntil ? block.timestamp : aliveUntil;
+    }
+
+    /// Credits time since settledAt to each season it overlaps, newest first, then moves settledAt up.
+    function _settle(Hex storage h) private {
+        Hex memory m = h;
+        uint256 to = _aliveTo(m);
+        if (to <= m.settledAt) return;
+        for (uint256 s = season; s > 0 && seasonEndOf[s] > m.settledAt; s--) {
+            uint256 secs = _overlap(m, s, to);
+            if (secs > 0) heldSeconds[s][m.tokenId] += secs;
+        }
+        h.settledAt = uint64(to);
     }
 
     function _pageSize(uint256 total, uint256 offset, uint256 limit) private pure returns (uint256) {

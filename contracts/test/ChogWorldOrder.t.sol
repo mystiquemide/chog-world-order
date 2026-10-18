@@ -96,7 +96,7 @@ contract ChogWorldOrderTest is Test {
         vm.roll(seedBlock + 1);
 
         uint256 attack = game.powerOf(attacker);
-        (uint16 defender,,,,) = game.hexes(hexId);
+        (uint16 defender,,,,,) = game.hexes(hexId);
         uint256 defense = game.strengthOf(hexId);
         if (game.bonusUntil(defender) > block.timestamp) defense = defense * 12_500 / 10_000;
         for (uint256 s = 1; s < 500; s++) {
@@ -109,7 +109,7 @@ contract ChogWorldOrderTest is Test {
         }
         vm.recordLogs();
         game.resolveRaid(attacker);
-        (uint16 holder,,,,) = game.hexes(hexId);
+        (uint16 holder,,,,,) = game.hexes(hexId);
         won = holder == attacker;
     }
 
@@ -160,7 +160,7 @@ contract ChogWorldOrderTest is Test {
         calls[1] = abi.encodeCall(ChogWorldOrder.claim, (A1, LAGOS));
         vm.prank(alice);
         fresh.multicall(calls);
-        (uint16 holder, bool claimed,,,) = fresh.hexes(LAGOS);
+        (uint16 holder, bool claimed,,,,) = fresh.hexes(LAGOS);
         assertTrue(claimed);
         assertEq(holder, A1);
     }
@@ -169,7 +169,7 @@ contract ChogWorldOrderTest is Test {
 
     function test_Claim() public {
         _claim(alice, A1, LAGOS);
-        (uint16 holder, bool claimed, uint64 refreshedAt,, uint64 heldSince) = game.hexes(LAGOS);
+        (uint16 holder, bool claimed, uint64 refreshedAt,, uint64 heldSince,) = game.hexes(LAGOS);
         assertEq(holder, A1);
         assertTrue(claimed);
         assertEq(refreshedAt, block.timestamp);
@@ -213,7 +213,7 @@ contract ChogWorldOrderTest is Test {
         vm.prank(alice);
         nft.transferFrom(alice, bob, A1);
 
-        (uint16 holder,,,,) = game.hexes(LAGOS);
+        (uint16 holder,,,,,) = game.hexes(LAGOS);
         assertEq(holder, A1);
 
         vm.warp(block.timestamp + 2 hours);
@@ -264,7 +264,7 @@ contract ChogWorldOrderTest is Test {
         _claim(alice, A1, LAGOS);
         vm.warp(block.timestamp + 72 hours);
         _claim(bob, B1, LAGOS);
-        (uint16 holder,,,,) = game.hexes(LAGOS);
+        (uint16 holder,,,,,) = game.hexes(LAGOS);
         assertEq(holder, B1);
         // Alice earned 72 hours, not the time after it faded.
         assertEq(game.pointsOf(A1), 72);
@@ -331,7 +331,7 @@ contract ChogWorldOrderTest is Test {
     function test_RaidWin() public {
         _claim(bob, B1, LAGOS);
         assertTrue(_raid(alice, A1, LAGOS, true));
-        (uint16 holder,, uint64 refreshedAt,, uint64 heldSince) = game.hexes(LAGOS);
+        (uint16 holder,, uint64 refreshedAt,, uint64 heldSince,) = game.hexes(LAGOS);
         assertEq(holder, A1);
         assertEq(refreshedAt, block.timestamp);
         assertEq(heldSince, block.timestamp);
@@ -340,7 +340,7 @@ contract ChogWorldOrderTest is Test {
     function test_RaidLoss() public {
         _claim(bob, B1, LAGOS);
         assertFalse(_raid(alice, A1, LAGOS, false));
-        (uint16 holder,,,,) = game.hexes(LAGOS);
+        (uint16 holder,,,,,) = game.hexes(LAGOS);
         assertEq(holder, B1);
         (, uint64 commitBlock,,,) = game.pendingRaid(A1);
         assertEq(commitBlock, 0);
@@ -362,7 +362,7 @@ contract ChogWorldOrderTest is Test {
         game.fortify(B1, LAGOS, 5_000 ether); // 50 strength, the cap for power 100
         vm.stopPrank();
         _raid(alice, A1, LAGOS, true);
-        (,,, uint32 fortify,) = game.hexes(LAGOS);
+        (,,, uint32 fortify,,) = game.hexes(LAGOS);
         assertEq(fortify, 25);
     }
 
@@ -374,7 +374,7 @@ contract ChogWorldOrderTest is Test {
         vm.expectEmit(true, true, true, true);
         emit ChogWorldOrder.RaidResolved(A1, LAGOS, B1, false, true, 0, 0);
         game.resolveRaid(A1);
-        (uint16 holder,,,,) = game.hexes(LAGOS);
+        (uint16 holder,,,,,) = game.hexes(LAGOS);
         assertEq(holder, B1);
     }
 
@@ -462,18 +462,19 @@ contract ChogWorldOrderTest is Test {
         nft.transferFrom(bob, alice, B1);
         vm.roll(block.number + 3);
         game.resolveRaid(A1);
-        (uint16 holder,,,,) = game.hexes(LAGOS);
+        (uint16 holder,,,,,) = game.hexes(LAGOS);
         assertEq(holder, B1);
     }
 
     function test_RaidOddsFixedAtCommit() public {
         _claim(bob, B1, LAGOS);
+        _claim(alice, A1, NYC);
         vm.prank(alice);
         game.commitRaid(A1, LAGOS);
         uint64 expiry = uint64(block.timestamp + 1 hours);
-        bytes memory sig = _sign(A1, LAGOS, expiry, 1);
+        bytes memory sig = _sign(A1, NYC, expiry, 1);
         vm.prank(alice);
-        game.checkin(A1, LAGOS, expiry, 1, sig);
+        game.checkin(A1, NYC, expiry, 1, sig);
         assertEq(game.powerOf(A1), 125);
         vm.roll(block.number + 3);
         vm.expectEmit(true, true, true, true);
@@ -491,7 +492,7 @@ contract ChogWorldOrderTest is Test {
         vm.expectEmit(true, true, true, true);
         emit ChogWorldOrder.RaidResolved(A1, LAGOS, B2, false, false, 100, 100);
         game.resolveRaid(A1);
-        (uint16 holder,,,,) = game.hexes(LAGOS);
+        (uint16 holder,,,,,) = game.hexes(LAGOS);
         assertEq(holder, B2);
     }
 
@@ -537,6 +538,7 @@ contract ChogWorldOrderTest is Test {
     // ---------------------------------------------------------------- check-in
 
     function test_Checkin() public {
+        _claim(alice, A1, LAGOS);
         uint64 expiry = uint64(block.timestamp + 10 minutes);
         bytes memory sig = _sign(A1, LAGOS, expiry, 1);
         vm.prank(alice);
@@ -546,6 +548,7 @@ contract ChogWorldOrderTest is Test {
     }
 
     function test_RevertWhen_CheckinReplay() public {
+        _claim(alice, A1, LAGOS);
         uint64 expiry = uint64(block.timestamp + 10 minutes);
         bytes memory sig = _sign(A1, LAGOS, expiry, 1);
         vm.startPrank(alice);
@@ -560,6 +563,7 @@ contract ChogWorldOrderTest is Test {
     }
 
     function test_RevertWhen_CheckinWrongHex() public {
+        _claim(alice, A1, NYC);
         uint64 expiry = uint64(block.timestamp + 10 minutes);
         bytes memory sig = _sign(A1, LAGOS, expiry, 1);
         vm.prank(alice);
@@ -568,6 +572,7 @@ contract ChogWorldOrderTest is Test {
     }
 
     function test_RevertWhen_CheckinExpired() public {
+        _claim(alice, A1, LAGOS);
         uint64 expiry = uint64(block.timestamp + 10 minutes);
         bytes memory sig = _sign(A1, LAGOS, expiry, 1);
         vm.warp(expiry + 1);
@@ -577,6 +582,7 @@ contract ChogWorldOrderTest is Test {
     }
 
     function test_RevertWhen_CheckinWrongSigner() public {
+        _claim(alice, A1, LAGOS);
         uint64 expiry = uint64(block.timestamp + 10 minutes);
         bytes32 structHash = keccak256(
             abi.encode(
@@ -600,16 +606,49 @@ contract ChogWorldOrderTest is Test {
         assertEq(game.season(), 2);
     }
 
-    function test_PointsOnlyCountCurrentSeason() public {
+    function test_PointsSplitAcrossSeasons() public {
         vm.warp(game.seasonEnd() - 10 hours);
         _claim(bob, B1, LAGOS);
-        vm.warp(game.seasonEnd());
+        vm.warp(game.seasonEnd() + 1 hours);
         game.endSeason();
         vm.warp(block.timestamp + 3 hours);
         assertEq(game.pendingSeconds(LAGOS), 3 hours);
+        assertEq(game.pendingSecondsIn(LAGOS, 1), 10 hours);
         _raid(alice, A1, LAGOS, true);
+        assertEq(game.heldSeconds(1, B1), 10 hours);
         assertEq(game.heldSeconds(2, B1), 3 hours);
-        assertEq(game.heldSeconds(1, B1), 0);
+        uint256[] memory s1 = game.getSeasonSeconds(1, 0, 10);
+        assertEq(s1[1], 10 hours);
+    }
+
+    function test_SettleIsPermissionlessAndNotDoubleCounted() public {
+        _claim(bob, B1, LAGOS);
+        vm.warp(block.timestamp + 5 hours);
+        uint64[] memory ids = new uint64[](2);
+        ids[0] = LAGOS;
+        ids[1] = NYC;
+        vm.prank(makeAddr("carol"));
+        game.settle(ids);
+        game.settle(ids);
+        assertEq(game.heldSeconds(1, B1), 5 hours);
+        assertEq(game.pendingSeconds(LAGOS), 0);
+        vm.warp(block.timestamp + 2 hours);
+        _raid(alice, A1, LAGOS, true);
+        assertEq(game.heldSeconds(1, B1), 7 hours);
+    }
+
+    function test_SettleSkipsFadedTimeAndEmptySeasons() public {
+        _claim(bob, B1, LAGOS);
+        vm.warp(game.seasonEnd());
+        game.endSeason();
+        vm.warp(game.seasonEnd());
+        game.endSeason();
+        uint64[] memory ids = new uint64[](1);
+        ids[0] = LAGOS;
+        game.settle(ids);
+        assertEq(game.heldSeconds(1, B1), 72 hours);
+        assertEq(game.heldSeconds(2, B1), 0);
+        assertEq(game.heldSeconds(3, B1), 0);
     }
 
     function test_PointsStopAtSeasonEnd() public {
@@ -621,33 +660,94 @@ contract ChogWorldOrderTest is Test {
         assertEq(game.heldSeconds(1, B1), 10 hours);
     }
 
-    function test_PayoutOnlyOwnerAndWindow() public {
+    function _seasonWithWinners() internal {
         _claim(bob, B1, LAGOS);
+        vm.warp(block.timestamp + 1 hours);
+        _claim(alice, A1, NYC);
+        vm.warp(block.timestamp + 1 hours);
         vm.startPrank(bob);
+        game.refresh(B1, LAGOS);
         token.faucet();
         token.approve(address(game), type(uint256).max);
         game.fortify(B1, LAGOS, 5_000 ether);
         vm.stopPrank();
+        vm.warp(game.seasonEnd());
+        game.endSeason();
+        uint64[] memory ids = new uint64[](2);
+        ids[0] = LAGOS;
+        ids[1] = NYC;
+        game.settle(ids);
+    }
+
+    function test_PayWinnersSplitsPool() public {
+        _seasonWithWinners();
+        uint256 pool = token.balanceOf(address(game));
+        uint256 bobBefore = token.balanceOf(bob);
+        vm.prank(owner);
+        game.payWinners([B1, A1, uint16(0)]);
+        assertEq(token.balanceOf(bob) - bobBefore, pool / 2);
+        assertEq(token.balanceOf(alice), pool * 3 / 10);
+        assertEq(token.balanceOf(address(game)), pool / 5);
+        assertTrue(game.seasonPaid(1));
 
         vm.prank(owner);
         vm.expectRevert(ChogWorldOrder.WrongPhase.selector);
-        game.payout(alice, 1_000 ether);
+        game.payWinners([B1, A1, uint16(0)]);
+    }
+
+    function test_RevertWhen_PayWinnersOutOfOrder() public {
+        _seasonWithWinners();
+        vm.startPrank(owner);
+        vm.expectRevert(ChogWorldOrder.BadWinners.selector);
+        game.payWinners([A1, B1, uint16(0)]);
+        vm.expectRevert(ChogWorldOrder.BadWinners.selector);
+        game.payWinners([B1, B1, uint16(0)]);
+        vm.expectRevert(ChogWorldOrder.BadWinners.selector);
+        game.payWinners([B1, B2, uint16(0)]);
+        vm.expectRevert(ChogWorldOrder.BadWinners.selector);
+        game.payWinners([B1, uint16(0), A1]);
+        vm.stopPrank();
+    }
+
+    function test_PayWinnersOnlyOwnerAndWindow() public {
+        _claim(bob, B1, LAGOS);
+        vm.prank(owner);
+        vm.expectRevert(ChogWorldOrder.WrongPhase.selector);
+        game.payWinners([B1, uint16(0), uint16(0)]);
 
         vm.warp(game.seasonEnd());
         game.endSeason();
+        uint64[] memory ids = new uint64[](1);
+        ids[0] = LAGOS;
+        game.settle(ids);
 
         vm.prank(alice);
         vm.expectRevert(abi.encodeWithSelector(Ownable.OwnableUnauthorizedAccount.selector, alice));
-        game.payout(alice, 1_000 ether);
-
-        vm.prank(owner);
-        game.payout(alice, 1_000 ether);
-        assertEq(token.balanceOf(alice), 1_000 ether);
+        game.payWinners([B1, uint16(0), uint16(0)]);
 
         vm.warp(block.timestamp + 3 days + 1);
         vm.prank(owner);
         vm.expectRevert(ChogWorldOrder.WrongPhase.selector);
-        game.payout(alice, 1_000 ether);
+        game.payWinners([B1, uint16(0), uint16(0)]);
+    }
+
+    function test_RevertWhen_CheckinNotHolder() public {
+        _claim(bob, B1, LAGOS);
+        uint64 expiry = uint64(block.timestamp + 10 minutes);
+        bytes memory sig = _sign(A1, LAGOS, expiry, 1);
+        vm.prank(alice);
+        vm.expectRevert(ChogWorldOrder.NotHolder.selector);
+        game.checkin(A1, LAGOS, expiry, 1, sig);
+    }
+
+    function test_RevertWhen_CheckinFaded() public {
+        _claim(alice, A1, LAGOS);
+        vm.warp(block.timestamp + 72 hours);
+        uint64 expiry = uint64(block.timestamp + 10 minutes);
+        bytes memory sig = _sign(A1, LAGOS, expiry, 1);
+        vm.prank(alice);
+        vm.expectRevert(ChogWorldOrder.HexAbandoned.selector);
+        game.checkin(A1, LAGOS, expiry, 1, sig);
     }
 
     function test_PauseBlocksWrites() public {
