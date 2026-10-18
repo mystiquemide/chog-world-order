@@ -50,7 +50,7 @@
 - Tasks 11-18 built and tested on a local chain, not yet run end to end with a real wallet on mainnet
 - Task 19 (desktop, mobile Safari, wallet browser QA) not started
 - Task 20: README done, video and submission not done
-- Not hosted yet. User wants to review the UI first, then Vercel
+- Hosted on Vercel: https://chog-world-order-zeta.vercel.app (project chog-world-order, root dir web, production branch claude/zealous-heisenberg-73cpfj, pushes auto-deploy). CHECKIN_SIGNER_PRIVATE_KEY set as a sensitive env var. WalletConnect ID still unset
 - Practice redeploy skipped for now (needs about 0.45 MON). Script ready: DeployPracticeGame reuses the existing mocks
 
 ## Session log

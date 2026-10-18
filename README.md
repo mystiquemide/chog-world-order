@@ -2,6 +2,8 @@
 
 Your Chog runs this city. Chog World Order is a territory game on Monad where Chog Genesis NFTs claim, raid, and hold real-world districts.
 
+Play: https://chog-world-order-zeta.vercel.app
+
 The map is the planet, cut into H3 districts (resolution 6, about 36 km² each). Turf belongs to the Chog, not the wallet, so selling a Chog sells its turf.
 
 ## How it plays
