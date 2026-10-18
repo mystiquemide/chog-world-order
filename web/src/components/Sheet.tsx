@@ -440,6 +440,7 @@ export function Sheet({ mode, state, owned, chog, setChog, cell, now, onResult, 
               <p className="font-mono text-[11px] text-muted">
                 Fortify room {room} . balance {balance !== undefined ? formatEther(balance) : "?"} $CHOG
               </p>
+              <p className="text-[11px] text-muted">Spent $CHOG goes to the prize pool and can&apos;t be withdrawn.</p>
             </div>
           ) : (
             <p className="text-xs text-muted">Fortified to the cap.</p>
@@ -553,7 +554,25 @@ function HoldButton({ disabled, onCommit }: { disabled: boolean; onCommit: () =>
         start.current = null;
         setProgress(0);
       }}
+      onKeyDown={(e) => {
+        if ((e.key === "Enter" || e.key === " ") && !e.repeat) {
+          e.preventDefault();
+          down();
+        }
+      }}
+      onKeyUp={(e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          up();
+        }
+      }}
+      onBlur={() => {
+        cancelAnimationFrame(frame.current);
+        start.current = null;
+        setProgress(0);
+      }}
       onContextMenu={(e) => e.preventDefault()}
+      aria-label="Hold to raid. Hold Enter or Space for under a second, then let go."
     >
       <span className="absolute inset-y-0 left-0 bg-chrome" style={{ width: `${progress * 100}%` }} />
       <span className="relative">{progress >= 1 ? "Release to raid" : "Hold to raid"}</span>

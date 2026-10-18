@@ -11,7 +11,7 @@ import { gameAbi } from "@/lib/abi";
 import { addressUrl, txUrl } from "@/lib/chain";
 import { useOwnedChogs } from "@/lib/chogs";
 import { CHOG_MARKET, GAME, START_CELL, type Mode } from "@/lib/config";
-import { cellOf, duration, liveStrength, nowSec, pts, standings, useGameState, type GameState } from "@/lib/game";
+import { cellOf, duration, lastStandings, liveStrength, nowSec, pts, standings, useGameState, type GameState } from "@/lib/game";
 import { ChogImg } from "./ChogImg";
 import { Modal } from "./Modal";
 import { Sheet, type RaidResult } from "./Sheet";
@@ -282,7 +282,7 @@ function HowTo({ mode, onClose }: { mode: Mode; onClose: () => void }) {
     ],
     ["Claim", "Tap an empty district and tag it with your Chog. Each district earns 1 point per hour you hold it."],
     ["Raid", "Tap a district held by another Chog and hold the raid button. Your attack vs their defense sets the odds. Win and the district is yours, with half its fortification."],
-    ["Defend", "Paint fades to nothing over 3 days. Refresh it, lock $CHOG in it to make it tougher, or check in there in person for +25% power for 24h."],
+    ["Defend", "Paint fades to nothing over 3 days. Refresh it, spend $CHOG to make it tougher (spent $CHOG goes to the prize pool), or check in there in person for +25% power for 24h."],
     ["Win", "Seasons last 7 days. The top 3 Chogs on the leaderboard split the $CHOG prize pool 50/30/20. Tap the season timer for the details."],
   ];
   return (
@@ -326,6 +326,8 @@ function SeasonInfo({ mode, state, now, onClose }: { mode: Mode; state: GameStat
     ["Paid places", "Top 3 by points"],
   ];
   const split = [5000n, 3000n, 2000n];
+  const last = state.last;
+  const winners = lastStandings(state, now).slice(0, 3);
   return (
     <Modal title={`Season ${state.season}`} onClose={onClose}>
       <dl className="space-y-2">
@@ -349,11 +351,30 @@ function SeasonInfo({ mode, state, now, onClose }: { mode: Mode; state: GameStat
       {pool.data === 0n && (
         <p className="text-sm">The pool is empty right now, so this season pays nothing unless $CHOG is added before it ends.</p>
       )}
+      {last && (
+        <section className="space-y-1 rounded-lg border border-line p-3">
+          <h3 className="text-sm font-semibold">Season {last.season} results{last.paid ? " . paid" : ""}</h3>
+          {winners.length === 0 ? (
+            <p className="text-sm text-muted">Nobody held a district last season.</p>
+          ) : (
+            <ol className="space-y-1">
+              {winners.map((w, i) => (
+                <li key={w.tokenId} className="flex justify-between font-mono text-sm">
+                  <Link className="underline" href={`/chog/${w.tokenId}${mode === "practice" ? "?mode=practice" : ""}`}>
+                    {["1st", "2nd", "3rd"][i]} . Chog #{w.tokenId}
+                  </Link>
+                  <span>{pts(w.seconds)} pts</span>
+                </li>
+              ))}
+            </ol>
+          )}
+        </section>
+      )}
       <ul className="list-disc space-y-2 pl-4 text-sm text-muted">
         <li>Every live district earns its Chog 1 point per hour. Faded districts stop earning.</li>
         <li>When the timer runs out, the leaderboard locks and anyone can start the next season onchain.</li>
-        <li>In the 3 days after a season ends, the game owner sends the top 3 their share of the pool by hand. Each payout is a public transaction.</li>
-        <li>The pool is the $CHOG held by the game contract, including $CHOG locked in fortified districts.</li>
+        <li>In the 3 days after a season ends, the owner calls payWinners once. The contract pays 50/30/20 of the pool and rejects winners that aren&apos;t in points order. Anyone can check the result onchain.</li>
+        <li>The pool is all $CHOG held by the game contract. $CHOG spent on fortifying goes into it and can&apos;t be withdrawn.</li>
         {mode === "practice" && <li>Practice prizes are test $CHOG with no value.</li>}
       </ul>
       <a className="block font-mono text-xs text-chrome" href={addressUrl(state.address)} target="_blank" rel="noreferrer">

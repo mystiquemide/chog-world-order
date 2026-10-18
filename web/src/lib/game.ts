@@ -14,6 +14,7 @@ export type District = {
   fortify: number;
   refreshedAt: number;
   heldSince: number;
+  settledAt: number;
   strength: number;
 };
 
@@ -26,6 +27,8 @@ export type Player = {
   lastRaidAt: number;
 };
 
+export type LastSeason = { season: number; start: number; end: number; paid: boolean; seconds: Map<number, number> };
+
 export type GameState = {
   address: Address;
   chog: Address;
@@ -36,6 +39,7 @@ export type GameState = {
   paused: boolean;
   districts: District[];
   players: Map<number, Player>;
+  last?: LastSeason;
 };
 
 const PAGE = 400n;
@@ -85,8 +89,36 @@ export function useGameState(mode: Mode) {
         fortify: h.fortify,
         refreshedAt: Number(h.refreshedAt),
         heldSince: Number(h.heldSince),
+        settledAt: Number(h.settledAt),
         strength: Number(h.strength),
       }));
+      let last: LastSeason | undefined;
+      if (season > 1n) {
+        const prev = season - 1n;
+        const [[start, end, paid], secPages] = await Promise.all([
+          client!.multicall({
+            allowFailure: false,
+            contracts: [
+              { ...game, functionName: "seasonStartOf", args: [prev] },
+              { ...game, functionName: "seasonEndOf", args: [prev] },
+              { ...game, functionName: "seasonPaid", args: [prev] },
+            ],
+          }),
+          client!.multicall({
+            allowFailure: false,
+            contracts: pages(playerCount).map((o) => ({ ...game, functionName: "getSeasonSeconds", args: [prev, o, PAGE] }) as const),
+          }),
+        ]);
+        const ids = playerPages.flat().map((p) => p.tokenId);
+        const secs = secPages.flat();
+        last = {
+          season: Number(prev),
+          start: Number(start),
+          end: Number(end),
+          paid,
+          seconds: new Map(ids.map((id, i) => [id, Number(secs[i] ?? 0n)])),
+        };
+      }
       const players = new Map<number, Player>();
       for (const p of playerPages.flat()) {
         players.set(p.tokenId, {
@@ -108,6 +140,7 @@ export function useGameState(mode: Mode) {
         paused,
         districts,
         players,
+        last,
       };
     },
   });
@@ -125,7 +158,7 @@ export function liveStrength(d: District, players: Map<number, Player>, now: num
 }
 
 export function pendingSeconds(d: District, seasonStart: number, seasonEnd: number, now: number) {
-  const from = Math.max(d.heldSince, seasonStart);
+  const from = Math.max(d.settledAt, seasonStart);
   const to = Math.min(now, d.refreshedAt + DECAY, seasonEnd);
   return Math.max(0, to - from);
 }
@@ -159,4 +192,19 @@ export function duration(seconds: number) {
   if (h > 0) return `${h}h ${m}m`;
   if (m > 0) return `${m}m`;
   return `${s}s`;
+}
+
+/// Final standings for the season before this one: settled time plus any time not yet settled.
+export function lastStandings(state: GameState, now: number) {
+  const last = state.last;
+  if (!last) return [];
+  const rows = new Map(last.seconds);
+  for (const d of state.districts) {
+    const extra = pendingSeconds(d, last.start, last.end, now);
+    if (extra > 0) rows.set(d.tokenId, (rows.get(d.tokenId) ?? 0) + extra);
+  }
+  return [...rows.entries()]
+    .filter(([, seconds]) => seconds > 0)
+    .map(([tokenId, seconds]) => ({ tokenId, seconds }))
+    .sort((a, b) => b.seconds - a.seconds || a.tokenId - b.tokenId);
 }

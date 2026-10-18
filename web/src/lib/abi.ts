@@ -485,6 +485,11 @@ export const gameAbi = [
             "internalType": "uint64"
           },
           {
+            "name": "settledAt",
+            "type": "uint64",
+            "internalType": "uint64"
+          },
+          {
             "name": "strength",
             "type": "uint256",
             "internalType": "uint256"
@@ -546,6 +551,35 @@ export const gameAbi = [
             "internalType": "uint64"
           }
         ]
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "getSeasonSeconds",
+    "inputs": [
+      {
+        "name": "s",
+        "type": "uint256",
+        "internalType": "uint256"
+      },
+      {
+        "name": "offset",
+        "type": "uint256",
+        "internalType": "uint256"
+      },
+      {
+        "name": "limit",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "outputs": [
+      {
+        "name": "out",
+        "type": "uint256[]",
+        "internalType": "uint256[]"
       }
     ],
     "stateMutability": "view"
@@ -639,6 +673,11 @@ export const gameAbi = [
       },
       {
         "name": "heldSince",
+        "type": "uint64",
+        "internalType": "uint64"
+      },
+      {
+        "name": "settledAt",
         "type": "uint64",
         "internalType": "uint64"
       }
@@ -775,17 +814,12 @@ export const gameAbi = [
   },
   {
     "type": "function",
-    "name": "payout",
+    "name": "payWinners",
     "inputs": [
       {
-        "name": "to",
-        "type": "address",
-        "internalType": "address"
-      },
-      {
-        "name": "amount",
-        "type": "uint256",
-        "internalType": "uint256"
+        "name": "winners",
+        "type": "uint16[3]",
+        "internalType": "uint16[3]"
       }
     ],
     "outputs": [],
@@ -838,6 +872,30 @@ export const gameAbi = [
         "name": "hexId",
         "type": "uint64",
         "internalType": "uint64"
+      }
+    ],
+    "outputs": [
+      {
+        "name": "",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "pendingSecondsIn",
+    "inputs": [
+      {
+        "name": "hexId",
+        "type": "uint64",
+        "internalType": "uint64"
+      },
+      {
+        "name": "s",
+        "type": "uint256",
+        "internalType": "uint256"
       }
     ],
     "outputs": [
@@ -1013,6 +1071,44 @@ export const gameAbi = [
   },
   {
     "type": "function",
+    "name": "seasonEndOf",
+    "inputs": [
+      {
+        "name": "",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "outputs": [
+      {
+        "name": "",
+        "type": "uint64",
+        "internalType": "uint64"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "seasonPaid",
+    "inputs": [
+      {
+        "name": "",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "outputs": [
+      {
+        "name": "",
+        "type": "bool",
+        "internalType": "bool"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
     "name": "seasonStart",
     "inputs": [],
     "outputs": [
@@ -1023,6 +1119,38 @@ export const gameAbi = [
       }
     ],
     "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "seasonStartOf",
+    "inputs": [
+      {
+        "name": "",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "outputs": [
+      {
+        "name": "",
+        "type": "uint64",
+        "internalType": "uint64"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "settle",
+    "inputs": [
+      {
+        "name": "ids",
+        "type": "uint64[]",
+        "internalType": "uint64[]"
+      }
+    ],
+    "outputs": [],
+    "stateMutability": "nonpayable"
   },
   {
     "type": "function",
@@ -1254,6 +1382,12 @@ export const gameAbi = [
         "internalType": "uint256"
       },
       {
+        "name": "tokenId",
+        "type": "uint16",
+        "indexed": true,
+        "internalType": "uint16"
+      },
+      {
         "name": "to",
         "type": "address",
         "indexed": true,
@@ -1438,6 +1572,11 @@ export const gameAbi = [
   {
     "type": "error",
     "name": "BadSignature",
+    "inputs": []
+  },
+  {
+    "type": "error",
+    "name": "BadWinners",
     "inputs": []
   },
   {
