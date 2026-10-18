@@ -3,7 +3,7 @@
 ## Identity
 - Hackathon: Chogathon 2026 (https://chogathon.chog.xyz/), solo, 14-day build, 7-day judging
 - Product: H3 district territory game on Monad where Chog Genesis NFTs claim, raid, and hold districts
-- Repo: mystiquemide/chog-world-order, branch claude/zealous-heisenberg-73cpfj (default branch, no PRs)
+- Repo: mystiquemide/chog-world-order, branch main (no PRs)
 
 ## Addresses (Monad mainnet, chain 143)
 - ChogWorldOrder (live): 0xaA1040521468C81cD63371e23896F03aCDC26308, deployed 2026-10-18, Sourcify exact match
@@ -50,7 +50,7 @@
 - Tasks 11-18 built and tested on a local chain, not yet run end to end with a real wallet on mainnet
 - Task 19 (desktop, mobile Safari, wallet browser QA) not started
 - Task 20: README done, video and submission not done
-- Hosted on Vercel: https://chog-world-order.midelabs.xyz (CNAME on Cloudflare, also chog-world-order-zeta.vercel.app, project chog-world-order, root dir web, production branch claude/zealous-heisenberg-73cpfj, pushes auto-deploy). CHECKIN_SIGNER_PRIVATE_KEY set as a sensitive env var. WalletConnect ID still unset
+- Hosted on Vercel: https://chog-world-order.midelabs.xyz (CNAME on Cloudflare, also chog-world-order-zeta.vercel.app, project chog-world-order, root dir web, production branch main, pushes auto-deploy). CHECKIN_SIGNER_PRIVATE_KEY set as a sensitive env var. WalletConnect ID still unset
 - Practice redeploy skipped for now (needs about 0.45 MON). Script ready: DeployPracticeGame reuses the existing mocks
 
 ## Session log
