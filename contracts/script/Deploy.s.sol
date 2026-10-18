@@ -49,3 +49,21 @@ contract DeployPractice is Deploy {
         console.log("PracticeWorldOrder", address(game));
     }
 }
+
+/// New practice game on top of mocks that are already deployed.
+/// Env: PRACTICE_NFT, PRACTICE_TOKEN, CHECKIN_SIGNER, OWNER.
+contract DeployPracticeGame is Deploy {
+    function run() external override returns (ChogWorldOrder game) {
+        bytes32 root = _root();
+        vm.startBroadcast();
+        game = new ChogWorldOrder(
+            IERC721(vm.envAddress("PRACTICE_NFT")),
+            IERC20(vm.envAddress("PRACTICE_TOKEN")),
+            root,
+            vm.envAddress("CHECKIN_SIGNER"),
+            vm.envAddress("OWNER")
+        );
+        vm.stopBroadcast();
+        console.log("PracticeWorldOrder", address(game));
+    }
+}
