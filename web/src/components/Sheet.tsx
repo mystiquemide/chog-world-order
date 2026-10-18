@@ -4,12 +4,14 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { ConnectButton } from "@rainbow-me/rainbowkit";
 import { useAccount, useBlockNumber, useReadContracts, useSwitchChain } from "wagmi";
+import { gridDisk } from "h3-js";
 import { encodeFunctionData, erc20Abi, formatEther, parseEventLogs, type Hex, type TransactionReceipt } from "viem";
 import { gameAbi, mockChog20Abi, mockChogAbi } from "@/lib/abi";
 import { chain, txUrl } from "@/lib/chain";
 import { useProofs } from "@/lib/chogs";
 import {
   BONUS_BPS,
+  CHOG_MARKET,
   CHOG_PER_STRENGTH,
   CLAIM_COOLDOWN,
   DECAY,
@@ -18,12 +20,14 @@ import {
   RAID_DELAY,
   RAID_WINDOW,
   REFRESH_COOLDOWN,
+  START_CELL,
   tagColor,
   type Mode,
 } from "@/lib/config";
-import { duration, fullStrength, hexIdOf, liveStrength, standings, type GameState } from "@/lib/game";
+import { duration, fullStrength, hexIdOf, liveStrength, pts, standings, type GameState } from "@/lib/game";
 import { useTx } from "@/lib/tx";
 import { ChogImg } from "./ChogImg";
+import { Place } from "./Place";
 
 export type RaidResult = { won: boolean; expired: boolean; attack: bigint; defense: bigint; hash: Hex; attacker: number; defender: number };
 
@@ -39,7 +43,7 @@ type Props = {
   onFocus: (cell: string) => void;
 };
 
-const btn = "rounded-full px-4 py-2 text-sm font-semibold transition disabled:opacity-40";
+const btn = "inline-flex min-h-11 items-center justify-center rounded-full px-4 text-sm font-semibold transition disabled:opacity-40 md:min-h-9";
 const primary = `${btn} bg-chrome text-text hover:brightness-110`;
 const ghost = `${btn} border border-line text-text hover:border-chrome`;
 
@@ -158,6 +162,12 @@ export function Sheet({ mode, state, owned, chog, setChog, cell, now, onResult, 
           <li><span className="font-mono text-text">2</span> Raid rival Chogs</li>
           <li><span className="font-mono text-text">3</span> Defend it daily</li>
         </ol>
+        {mode === "live" && (
+          <p className="text-xs text-muted">
+            The real map needs a Chog Genesis NFT.{" "}
+            <a className="inline-block py-1 text-chrome underline" href={CHOG_MARKET} target="_blank" rel="noreferrer">Get a Chog</a> or try practice free.
+          </p>
+        )}
         <div className="flex gap-2">
           <ConnectButton.Custom>
             {({ openConnectModal }) => (
@@ -204,8 +214,11 @@ export function Sheet({ mode, state, owned, chog, setChog, cell, now, onResult, 
       {owned.length === 0 ? (
         mode === "live" ? (
           <div className="space-y-2">
-            <p className="text-sm">You need a Chog to hold turf.</p>
-            <Link className={ghost} href="/practice">Try practice with a test Chog</Link>
+            <p className="text-sm">You need a Chog Genesis NFT to hold turf here. There are 1,969, and each plays with the power and tag color from its traits.</p>
+            <div className="flex flex-wrap gap-2">
+              <a className={primary} href={CHOG_MARKET} target="_blank" rel="noreferrer">Get a Chog</a>
+              <Link className={ghost} href="/practice">Try practice free</Link>
+            </div>
           </div>
         ) : (
           <div className="space-y-2">
@@ -222,6 +235,8 @@ export function Sheet({ mode, state, owned, chog, setChog, cell, now, onResult, 
                 key={id}
                 onClick={() => setChog(id)}
                 className={`flex shrink-0 flex-col items-center gap-1 rounded-xl p-1 ${id === chog ? "bg-line" : ""}`}
+                aria-label={`Play as Chog #${id}`}
+                aria-pressed={id === chog}
               >
                 <ChogImg id={id} color={p?.tagColor} size={44} />
                 <span className="font-mono text-[11px]">#{id}</span>
@@ -235,7 +250,7 @@ export function Sheet({ mode, state, owned, chog, setChog, cell, now, onResult, 
         <p className="font-mono text-xs text-muted">
           Power <span className="text-text">{power?.toString() ?? proofFor(chog)?.power ?? "?"}</span>
           {bonusOn && <span className="text-text"> (+25%)</span>} . {me?.districts ?? 0} districts .{" "}
-          <span className="text-text">{((me?.seconds ?? 0) / 3600).toFixed(3)}</span> pts
+          <span className="text-text">{pts(me?.seconds ?? 0)}</span> pts
         </p>
       )}
       {mode === "practice" && owned.length > 0 && (
@@ -253,6 +268,14 @@ export function Sheet({ mode, state, owned, chog, setChog, cell, now, onResult, 
     const pick = rivals[Math.floor(Math.random() * rivals.length)];
     if (pick) onFocus(pick.cell);
   };
+  const findEmpty = () => {
+    const live = state ? state.districts.filter((x) => liveStrength(x, state.players, now) > 0) : [];
+    const taken = new Set(live.map((x) => x.cell));
+    const near = (myTurf.length ? myTurf : live).flatMap((x) => gridDisk(x.cell, 2));
+    const open = (near.length ? near : gridDisk(START_CELL, 1)).filter((c) => !taken.has(c));
+    const pick = open[Math.floor(Math.random() * open.length)];
+    if (pick) onFocus(pick);
+  };
 
   let action: React.ReactNode = (
     <div className="space-y-2">
@@ -260,21 +283,20 @@ export function Sheet({ mode, state, owned, chog, setChog, cell, now, onResult, 
         <div className="space-y-1">
           <h3 className="font-display text-xs uppercase text-muted">Your turf</h3>
           {myTurf.slice(0, 5).map((x) => (
-            <button key={x.cell} className="flex w-full items-center gap-2 rounded-lg p-1 text-left hover:bg-line" onClick={() => onFocus(x.cell)}>
+            <button key={x.cell} className="flex min-h-11 w-full items-center gap-2 rounded-lg p-1 text-left hover:bg-line" onClick={() => onFocus(x.cell)}>
               <ChogImg id={x.tokenId} color={x.tagColor} size={24} />
-              <span className="flex-1 font-mono text-xs">#{x.tokenId}</span>
+              <span className="flex-1 truncate text-xs">#{x.tokenId} . <Place cell={x.cell} /></span>
               <span className="font-mono text-xs text-muted">fades in {duration(x.refreshedAt + DECAY - now)}</span>
             </button>
           ))}
         </div>
       ) : (
-        <p className="text-sm text-muted">Tap an empty district to claim it.</p>
+        <p className="text-sm text-muted">Pick a district to claim. Tap any hexagon on the map, or let us find one.</p>
       )}
-      {rivals.length > 0 ? (
-        <button className={ghost} onClick={findRival}>Find a rival to raid</button>
-      ) : (
-        <p className="text-xs text-muted">No rivals on the map yet.</p>
-      )}
+      <div className="flex flex-wrap gap-2">
+        <button className={myTurf.length ? ghost : primary} onClick={findEmpty}>Find an empty district</button>
+        {rivals.length > 0 && <button className={ghost} onClick={findRival}>Find a rival to raid</button>}
+      </div>
     </div>
   );
 
@@ -434,7 +456,7 @@ export function Sheet({ mode, state, owned, chog, setChog, cell, now, onResult, 
               <p className="text-sm">Chog #{d.tokenId} holds this district</p>
               <StrengthBar value={strength} full={fullStrength(d, state.players)} color={tag} />
               <p className="font-mono text-xs text-muted">
-                A {attack} vs D {defense} . {odds}% to win
+                Attack {attack} vs Defense {defense} . {odds}% to win
               </p>
             </div>
           </div>
@@ -456,7 +478,14 @@ export function Sheet({ mode, state, owned, chog, setChog, cell, now, onResult, 
   return (
     <Panel>
       {picker}
-      <div className="border-t border-line pt-3">{action}</div>
+      <div className="space-y-2 border-t border-line pt-3">
+        {cell && commitBlock === 0n && (
+          <p className="text-xs uppercase tracking-wide text-muted">
+            <Place cell={cell} />
+          </p>
+        )}
+        {action}
+      </div>
       <TxStatus tx={tx} />
       {localError && <p className="text-sm text-loss">{localError}</p>}
       {tx.status === "done" && tx.hash && (
@@ -470,7 +499,7 @@ export function Sheet({ mode, state, owned, chog, setChog, cell, now, onResult, 
 
 function Panel({ children }: { children: React.ReactNode }) {
   return (
-    <div className="pointer-events-auto absolute inset-x-0 bottom-0 max-h-[45vh] space-y-3 overflow-y-auto rounded-t-xl border border-line bg-panel p-4 md:bottom-4 md:left-4 md:right-auto md:w-[420px] md:rounded-xl">
+    <div className="pointer-events-auto relative z-10 max-h-[45vh] shrink-0 space-y-3 overflow-y-auto rounded-t-xl border border-line bg-panel p-4 md:absolute md:bottom-4 md:left-4 md:max-h-[60vh] md:w-[420px] md:rounded-xl">
       {children}
     </div>
   );

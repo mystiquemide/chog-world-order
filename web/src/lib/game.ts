@@ -148,6 +148,8 @@ export function standings(state: GameState, now: number): Standing[] {
     .sort((a, b) => b.seconds - a.seconds || b.districts - a.districts || a.tokenId - b.tokenId);
 }
 
+export const pts = (seconds: number) => (seconds / 3600).toFixed(2);
+
 export function duration(seconds: number) {
   const s = Math.max(0, Math.floor(seconds));
   const d = Math.floor(s / 86400);

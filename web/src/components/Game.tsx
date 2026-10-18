@@ -5,17 +5,20 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ConnectButton } from "@rainbow-me/rainbowkit";
-import { useAccount, usePublicClient } from "wagmi";
-import { getAbiItem } from "viem";
+import { useAccount, usePublicClient, useReadContract } from "wagmi";
+import { erc20Abi, formatEther, getAbiItem } from "viem";
 import { gameAbi } from "@/lib/abi";
-import { txUrl } from "@/lib/chain";
+import { addressUrl, txUrl } from "@/lib/chain";
 import { useOwnedChogs } from "@/lib/chogs";
-import { GAME, type Mode } from "@/lib/config";
-import { cellOf, duration, nowSec, standings, useGameState } from "@/lib/game";
+import { CHOG_MARKET, GAME, START_CELL, type Mode } from "@/lib/config";
+import { cellOf, duration, liveStrength, nowSec, pts, standings, useGameState, type GameState } from "@/lib/game";
 import { ChogImg } from "./ChogImg";
+import { Modal } from "./Modal";
 import { Sheet, type RaidResult } from "./Sheet";
 
 const DistrictMap = dynamic(() => import("./DistrictMap").then((m) => m.DistrictMap), { ssr: false });
+
+const bar = "inline-flex min-h-11 items-center justify-center whitespace-nowrap rounded-full border border-line px-3 text-xs font-semibold hover:border-chrome md:min-h-9";
 
 type Toast = { id: string; text: string; cell: string; loss: boolean };
 
@@ -94,6 +97,8 @@ export function Game({ mode }: { mode: Mode }) {
   const [board, setBoard] = useState(false);
   const [result, setResult] = useState<RaidResult>();
   const [help, setHelp] = useState(false);
+  const [seasonInfo, setSeasonInfo] = useState(false);
+  const started = useRef(false);
 
   useEffect(() => {
     if (!localStorage.getItem("cwo-howto")) setHelp(true);
@@ -117,58 +122,67 @@ export function Game({ mode }: { mode: Mode }) {
   };
 
   const s = state.data;
+
+  useEffect(() => {
+    if (started.current || !s) return;
+    started.current = true;
+    if (params.get("cell")) return;
+    const t = nowSec();
+    const live = s.districts.filter((d) => liveStrength(d, s.players, t) > 0).sort((a, b) => b.heldSince - a.heldSince);
+    const pick = live.find((d) => mine.has(d.tokenId)) ?? live[0];
+    setFocus({ cell: pick?.cell ?? START_CELL, key: 1 });
+  }, [s, mine, params]);
+
   const left = s ? s.seasonEnd - now : 0;
   const rows = s ? standings(s, now).slice(0, 20) : [];
   const q = mode === "practice" ? "?mode=practice" : "";
 
   return (
-    <main className="fixed inset-0 overflow-hidden">
-      <DistrictMap state={s} mine={mine} selected={cell} focus={focus} onSelect={setCell} />
+    <main className="fixed inset-0 flex flex-col overflow-hidden">
+      <div className="relative min-h-0 flex-1">
+        <DistrictMap state={s} mine={mine} selected={cell} focus={focus} onSelect={setCell} />
+      </div>
 
       <div className="pointer-events-none absolute inset-x-0 top-0 flex flex-col">
         {mode === "practice" && (
           <div className="pointer-events-auto bg-chrome px-4 py-1 text-center font-display text-[11px] uppercase">
-            Practice map. Test Chogs, not the real game. <Link href="/" className="underline">Real map</Link>
+            Practice map. Test Chogs, not the real game. <Link href="/" className="inline-block py-1 underline">Real map</Link>
           </div>
         )}
-        <header className="pointer-events-auto flex items-center justify-between gap-2 bg-bg/80 px-3 py-2 backdrop-blur">
-          <Link href={mode === "practice" ? "/practice" : "/"} className="flex items-center gap-2">
+        <header className="pointer-events-auto flex flex-wrap items-center gap-2 bg-bg/80 px-3 py-2 backdrop-blur">
+          <Link href={mode === "practice" ? "/practice" : "/"} className="mr-auto flex min-h-11 items-center gap-2" aria-label="Chog World Order home">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src="/logo.svg" alt="" width={28} height={28} />
-            <span className="hidden font-display text-sm uppercase sm:inline">Chog World Order</span>
+            <span className="font-display text-xs uppercase sm:text-sm">Chog World Order</span>
           </Link>
-          <div className="font-mono text-xs uppercase text-muted">
-            {s ? (left > 0 ? `Season ${s.season} . ${duration(left)}` : `Season ${s.season} . ending`) : GAME[mode] ? "loading" : "preseason"}
-          </div>
-          <div className="flex items-center gap-2">
-            <button className="rounded-full border border-line px-3 py-1.5 text-xs font-semibold hover:border-chrome" onClick={() => setHelp(true)} aria-label="How to play">
-              ?
+          <nav className="order-last flex w-full gap-2 md:order-none md:w-auto">
+            <button className={`${bar} flex-1 font-mono uppercase md:flex-none`} onClick={() => setSeasonInfo(true)} disabled={!s}>
+              {s ? (left > 0 ? `Season ${s.season} . ${duration(left)}` : `Season ${s.season} . ended`) : GAME[mode] ? "Loading" : "Preseason"}
             </button>
-            <button className="rounded-full border border-line px-3 py-1.5 text-xs font-semibold hover:border-chrome" onClick={() => setBoard((b) => !b)}>
-              Board
-            </button>
-            <ConnectButton showBalance={false} chainStatus="icon" accountStatus="address" />
-          </div>
+            <button className={bar} onClick={() => setHelp(true)}>How to play</button>
+            <button className={bar} onClick={() => setBoard((b) => !b)} aria-expanded={board}>Leaderboard</button>
+          </nav>
+          <Wallet />
         </header>
       </div>
 
-      <div className="pointer-events-none absolute right-3 top-28 flex w-72 flex-col gap-2">
+      <div className="pointer-events-none absolute right-3 top-40 z-10 flex w-72 flex-col gap-2 md:top-28">
         {alerts.toasts.map((t) => (
           <div key={t.id} className={`pointer-events-auto rounded-xl border bg-panel p-3 text-sm ${t.loss ? "border-loss" : "border-line"}`}>
             <p className={t.loss ? "text-loss" : ""}>{t.text}</p>
-            <div className="mt-2 flex gap-3 text-xs">
-              <button className="text-chrome" onClick={() => flyTo(t.cell)}>Show</button>
-              <button className="text-muted" onClick={() => alerts.dismiss(t.id)}>Dismiss</button>
+            <div className="mt-1 flex gap-3 text-xs">
+              <button className="min-h-11 text-chrome md:min-h-8" onClick={() => flyTo(t.cell)}>Show</button>
+              <button className="min-h-11 text-muted md:min-h-8" onClick={() => alerts.dismiss(t.id)}>Dismiss</button>
             </div>
           </div>
         ))}
       </div>
 
       {board && (
-        <div className="absolute right-3 top-16 z-10 max-h-[60vh] w-80 overflow-y-auto rounded-xl border border-line bg-panel p-3">
+        <div className="absolute inset-x-3 top-40 z-20 max-h-[55vh] overflow-y-auto rounded-xl border border-line bg-panel p-3 md:left-auto md:top-28 md:w-80">
           <div className="mb-2 flex items-center justify-between">
-            <h2 className="font-display text-sm uppercase">Top Chogs</h2>
-            <button className="text-xs text-muted" onClick={() => setBoard(false)}>Close</button>
+            <h2 className="font-display text-sm uppercase">Leaderboard</h2>
+            <button className="min-h-11 px-2 text-xs text-muted md:min-h-8" onClick={() => setBoard(false)}>Close</button>
           </div>
           {rows.length === 0 ? (
             <p className="text-sm text-muted">No Chog holds turf yet this season.</p>
@@ -176,12 +190,12 @@ export function Game({ mode }: { mode: Mode }) {
             <ol className="space-y-1">
               {rows.map((r, i) => (
                 <li key={r.tokenId}>
-                  <Link href={`/chog/${r.tokenId}${q}`} className="flex items-center gap-3 rounded-lg p-1 hover:bg-line">
+                  <Link href={`/chog/${r.tokenId}${q}`} className="flex min-h-11 items-center gap-3 rounded-lg p-1 hover:bg-line">
                     <span className="w-5 font-mono text-xs text-muted">{i + 1}</span>
                     <ChogImg id={r.tokenId} color={r.tagColor} size={28} />
                     <span className="flex-1 font-mono text-sm">#{r.tokenId}</span>
                     <span className="font-mono text-xs text-muted">{r.districts} dist</span>
-                    <span className="w-14 text-right font-mono text-sm">{r.points} pts</span>
+                    <span className="w-20 text-right font-mono text-sm">{pts(r.seconds)} pts</span>
                   </Link>
                 </li>
               ))}
@@ -203,6 +217,7 @@ export function Game({ mode }: { mode: Mode }) {
       />
 
       {help && <HowTo mode={mode} onClose={closeHelp} />}
+      {seasonInfo && s && <SeasonInfo mode={mode} state={s} now={now} onClose={() => setSeasonInfo(false)} />}
 
       {result && (
         <div className="absolute inset-x-0 bottom-0 z-20 p-4" onClick={() => setResult(undefined)}>
@@ -219,7 +234,7 @@ export function Game({ mode }: { mode: Mode }) {
             </p>
             {!result.expired && (
               <p className="mt-2 font-mono text-lg">
-                A {result.attack.toString()} vs D {result.defense.toString()}
+                Attack {result.attack.toString()} vs Defense {result.defense.toString()}
               </p>
             )}
             <a className="mt-2 inline-block font-mono text-xs text-chrome" href={txUrl(result.hash)} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()}>
@@ -233,33 +248,91 @@ export function Game({ mode }: { mode: Mode }) {
   );
 }
 
+function Wallet() {
+  const cls = "inline-flex min-h-11 items-center whitespace-nowrap rounded-full px-4 text-xs font-semibold md:min-h-9";
+  return (
+    <ConnectButton.Custom>
+      {({ account, chain, mounted, openAccountModal, openChainModal, openConnectModal }) => {
+        if (!mounted || !account) {
+          return <button className={`${cls} bg-chrome`} onClick={openConnectModal} aria-hidden={!mounted}>Connect</button>;
+        }
+        if (chain?.unsupported) return <button className={`${cls} bg-loss`} onClick={openChainModal}>Wrong network</button>;
+        return <button className={`${cls} border border-line font-mono`} onClick={openAccountModal}>{account.displayName}</button>;
+      }}
+    </ConnectButton.Custom>
+  );
+}
+
 function HowTo({ mode, onClose }: { mode: Mode; onClose: () => void }) {
   const steps = [
+    [
+      "Get in",
+      mode === "practice"
+        ? "Connect a wallet and mint a free practice Chog. Practice uses test Chogs and test $CHOG."
+        : "The real map needs a Chog Genesis NFT in your wallet. No Chog? Try the free practice map first.",
+    ],
     ["Claim", "Tap an empty district and tag it with your Chog. Each district earns 1 point per hour you hold it."],
-    ["Raid", "Tap a district held by another Chog and hold the raid button. Your power vs their strength sets the odds. Win and the district is yours, with half its fortification."],
+    ["Raid", "Tap a district held by another Chog and hold the raid button. Your attack vs their defense sets the odds. Win and the district is yours, with half its fortification."],
     ["Defend", "Paint fades to nothing over 3 days. Refresh it, lock $CHOG in it to make it tougher, or check in there in person for +25% power for 24h."],
-    ["Win", "Seasons last 7 days. The top Chogs on the board at the end get paid from the $CHOG prize pool."],
+    ["Win", "Seasons last 7 days. The top Chogs on the leaderboard get paid from the $CHOG prize pool. Tap the season timer for the details."],
   ];
   return (
-    <div className="absolute inset-0 z-30 flex items-center justify-center bg-bg/70 p-4" onClick={onClose}>
-      <div className="w-full max-w-md space-y-4 rounded-xl border border-line bg-panel p-5" onClick={(e) => e.stopPropagation()}>
-        <h2 className="font-display text-xl uppercase">How to play</h2>
-        <ol className="space-y-3">
-          {steps.map(([title, text], i) => (
-            <li key={title} className="flex gap-3">
-              <span className="font-mono text-sm text-chrome">{i + 1}</span>
-              <div>
-                <p className="font-display text-sm uppercase">{title}</p>
-                <p className="text-sm text-muted">{text}</p>
-              </div>
-            </li>
-          ))}
-        </ol>
-        {mode === "practice" && <p className="text-xs text-muted">Practice uses free test Chogs and test $CHOG. Rival Chogs already hold districts, so you can raid right away.</p>}
-        <button className="w-full rounded-full bg-chrome px-4 py-2 text-sm font-semibold text-text hover:brightness-110" onClick={onClose}>
-          Got it
-        </button>
-      </div>
-    </div>
+    <Modal title="How to play" onClose={onClose}>
+      <ol className="space-y-3">
+        {steps.map(([title, text], i) => (
+          <li key={title} className="flex gap-3">
+            <span className="font-mono text-sm text-chrome">{i + 1}</span>
+            <div>
+              <p className="font-display text-sm uppercase">{title}</p>
+              <p className="text-sm text-muted">{text}</p>
+            </div>
+          </li>
+        ))}
+      </ol>
+      {mode === "practice" ? (
+        <p className="text-xs text-muted">Rival Chogs already hold districts here, so you can raid right away.</p>
+      ) : (
+        <div className="flex gap-2">
+          <a className={`${bar} flex-1`} href={CHOG_MARKET} target="_blank" rel="noreferrer">Get a Chog</a>
+          <Link className={`${bar} flex-1`} href="/practice" onClick={onClose}>Try practice</Link>
+        </div>
+      )}
+      <button className="min-h-11 w-full rounded-full bg-chrome px-4 text-sm font-semibold text-text hover:brightness-110" onClick={onClose}>
+        Got it
+      </button>
+    </Modal>
+  );
+}
+
+function SeasonInfo({ mode, state, now, onClose }: { mode: Mode; state: GameState; now: number; onClose: () => void }) {
+  const pool = useReadContract({ address: state.chogToken, abi: erc20Abi, functionName: "balanceOf", args: [state.address] });
+  const ended = now >= state.seasonEnd;
+  const fmt = (t: number) => new Date(t * 1000).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
+  const rows: [string, React.ReactNode][] = [
+    ["Started", fmt(state.seasonStart)],
+    [ended ? "Ended" : "Ends", `${fmt(state.seasonEnd)}${ended ? "" : ` (in ${duration(state.seasonEnd - now)})`}`],
+    ["Prize pool", pool.data !== undefined ? `${Number(formatEther(pool.data)).toLocaleString()} ${mode === "practice" ? "test " : ""}$CHOG` : "..."],
+  ];
+  return (
+    <Modal title={`Season ${state.season}`} onClose={onClose}>
+      <dl className="space-y-2">
+        {rows.map(([k, v]) => (
+          <div key={k} className="flex justify-between gap-4 text-sm">
+            <dt className="text-muted">{k}</dt>
+            <dd className="text-right font-mono">{v}</dd>
+          </div>
+        ))}
+      </dl>
+      <ul className="list-disc space-y-2 pl-4 text-sm text-muted">
+        <li>Every live district earns its Chog 1 point per hour. Faded districts stop earning.</li>
+        <li>When the timer runs out, the leaderboard locks and anyone can start the next season onchain.</li>
+        <li>In the 3 days after a season ends, the game owner pays the top Chogs from the pool. Each payout is a public transaction.</li>
+        <li>The pool is the $CHOG held by the game contract, including $CHOG locked in fortified districts.</li>
+        {mode === "practice" && <li>Practice prizes are test $CHOG with no value.</li>}
+      </ul>
+      <a className="block font-mono text-xs text-chrome" href={addressUrl(state.address)} target="_blank" rel="noreferrer">
+        Game contract on Monadscan
+      </a>
+    </Modal>
   );
 }

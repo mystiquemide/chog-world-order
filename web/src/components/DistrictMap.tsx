@@ -48,6 +48,11 @@ export function DistrictMap({ state, mine, selected, focus, onSelect }: Props) {
     map.current = m;
     m.addControl(new NavigationControl({ showCompass: false }), "bottom-right");
     m.addControl(new GeolocateControl({ fitBoundsOptions: { maxZoom: 10 } }), "bottom-right");
+    m.on("styleimagemissing", (e) => {
+      if (!m.hasImage(e.id)) m.addImage(e.id, { width: 1, height: 1, data: new Uint8Array(4) });
+    });
+    const resize = new ResizeObserver(() => m.resize());
+    resize.observe(container.current);
 
     const drawGrid = () => {
       const source = m.getSource("grid") as GeoJSONSource | undefined;
@@ -116,6 +121,7 @@ export function DistrictMap({ state, mine, selected, focus, onSelect }: Props) {
     m.on("click", (e: MapMouseEvent) => selectRef.current(latLngToCell(e.lngLat.lat, e.lngLat.lng, H3_RES)));
 
     return () => {
+      resize.disconnect();
       setLoaded(false);
       m.remove();
       map.current = null;

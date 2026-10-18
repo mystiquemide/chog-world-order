@@ -1,4 +1,5 @@
 import type { Address } from "viem";
+import { latLngToCell } from "h3-js";
 
 export type Mode = "live" | "practice";
 
@@ -21,3 +22,6 @@ export const RAID_DELAY = 2n;
 export const RAID_WINDOW = 256n;
 export const BONUS_BPS = 12_500;
 export const CHOG_PER_STRENGTH = 10n ** 20n;
+
+export const START_CELL = latLngToCell(6.52, 3.38, H3_RES);
+export const CHOG_MARKET = "https://opensea.io/collection/chog-genesis";

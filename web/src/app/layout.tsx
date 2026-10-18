@@ -10,6 +10,7 @@ const rubik = Rubik_Mono_One({ variable: "--font-rubik-mono", subsets: ["latin"]
 const jetbrains = JetBrains_Mono({ variable: "--font-jetbrains", subsets: ["latin"] });
 
 export const metadata: Metadata = {
+  metadataBase: new URL("https://chog-world-order.midelabs.xyz"),
   title: "Chog World Order",
   description: "Your Chog runs this city. Claim, raid, and hold real districts on Monad.",
   icons: { icon: "/logo.svg" },

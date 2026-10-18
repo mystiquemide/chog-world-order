@@ -44,3 +44,7 @@ body {
 
 .maplibregl-ctrl-attrib { background: rgba(14, 11, 22, 0.7) !important; color: var(--color-muted) !important; }
 .maplibregl-ctrl-attrib a { color: var(--color-muted) !important; }
+
+@media (max-width: 767px) {
+  .maplibregl-ctrl-group button { width: 40px; height: 40px; }
+}
