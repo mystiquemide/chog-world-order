@@ -31,9 +31,12 @@ pnpm snapshot && pnpm stats && pnpm merkle
 | --- | --- |
 | Chog Genesis | `0xc96d31f8626c6d03fae5dcd3d61e3fb9f4a73763` |
 | $CHOG | `0x350035555e10d9afaf1566aaebfced5ba6c27777` |
-| ChogWorldOrder | not deployed yet |
+| ChogWorldOrder | [`0xfac34D3C5F13167cD2f7c3d56728c41874D22dFe`](https://monadscan.com/address/0xfac34D3C5F13167cD2f7c3d56728c41874D22dFe) |
+| Practice game | [`0xa741528a8bF01aA9Ecc95d1D93704Bb9961F9D91`](https://monadscan.com/address/0xa741528a8bF01aA9Ecc95d1D93704Bb9961F9D91) |
+| Practice Chog (mock NFT) | [`0x8F9dc712cc7d0B08Ce61046E7986e2A6232c5035`](https://monadscan.com/address/0x8F9dc712cc7d0B08Ce61046E7986e2A6232c5035) |
+| Practice $CHOG (mock token) | [`0x4D06F179294331036eF6fb5d704E38aE82487A8D`](https://monadscan.com/address/0x4D06F179294331036eF6fb5d704E38aE82487A8D) |
 
-Source is in `contracts/src`. The game reads district and player state through paged views (`getHexes`, `getPlayers`), so the map doesn't depend on log history.
+All four are on Monad mainnet (chain 143) with source verified on Sourcify. The owner can pause the game and pay out the season's $CHOG prize pool in the 3 days after a season ends. Source is in `contracts/src`. The game reads district and player state through paged views (`getHexes`, `getPlayers`), so the map doesn't depend on log history.
 
 ## Run it
 
