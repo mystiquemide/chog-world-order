@@ -5,7 +5,7 @@ export type Mode = "live" | "practice";
 const addr = (v?: string) => (v && /^0x[0-9a-fA-F]{40}$/.test(v) ? (v as Address) : undefined);
 
 export const GAME: Record<Mode, Address | undefined> = {
-  live: addr(process.env.NEXT_PUBLIC_GAME_ADDRESS) ?? "0xfac34D3C5F13167cD2f7c3d56728c41874D22dFe",
+  live: addr(process.env.NEXT_PUBLIC_GAME_ADDRESS) ?? "0xaA1040521468C81cD63371e23896F03aCDC26308",
   practice: addr(process.env.NEXT_PUBLIC_PRACTICE_ADDRESS) ?? "0xa741528a8bF01aA9Ecc95d1D93704Bb9961F9D91",
 };
 
